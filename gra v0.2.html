@@ -1,0 +1,2634 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dzika Kraina Low-Poly — Edycja Rozszerzona</title>
+  <style>
+    :root {
+      --bg-panel: rgba(24, 20, 18, 0.92);
+      --bg-slot: rgba(41, 35, 30, 0.85);
+      --border-wood: #5c4632;
+      --accent-amber: #d97706;
+      --accent-gold: #f59e0b;
+      --text-main: #f5efe6;
+      --text-muted: #a89f91;
+    }
+    * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+    body { overflow: hidden; background: #12100e; font-family: 'Segoe UI', system-ui, sans-serif; color: var(--text-main); }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 18px; height: 18px; pointer-events: none; z-index: 10; display: none;
+    }
+    #crosshair::before, #crosshair::after {
+      content: ''; position: absolute; background: rgba(245, 239, 230, 0.9);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+    }
+    #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+    #crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
+
+    #mine-progress-wrap {
+      position: fixed; top: 54%; left: 50%; transform: translateX(-50%);
+      width: 160px; height: 9px; background: rgba(18, 14, 12, 0.85);
+      border: 1px solid var(--border-wood); border-radius: 5px;
+      display: none; z-index: 10; overflow: hidden;
+    }
+    #mine-progress-bar {
+      width: 0%; height: 100%;
+      background: linear-gradient(90deg, #d97706, #fbbf24);
+      transition: width 0.04s linear;
+    }
+
+    #interact-hint {
+      position: fixed; top: 58%; left: 50%; transform: translateX(-50%);
+      background: var(--bg-panel); padding: 6px 14px; border-radius: 6px;
+      font-size: 13px; display: none; z-index: 10; pointer-events: none;
+      border: 1px solid var(--border-wood); color: var(--accent-gold);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+
+    #debug-hud {
+      position: fixed; top: 14px; left: 14px; background: var(--bg-panel);
+      padding: 10px 14px; border-radius: 8px; font-size: 12px; line-height: 1.6;
+      border: 1px solid var(--border-wood); z-index: 10; pointer-events: none;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+    }
+    #debug-hud span { color: var(--accent-gold); font-weight: 600; }
+
+    #build-hud {
+      position: fixed; top: 14px; right: 14px; background: var(--bg-panel);
+      padding: 12px 16px; border-radius: 8px; font-size: 13px; line-height: 1.55;
+      border: 1px solid var(--accent-gold); z-index: 10; display: none; max-width: 290px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.55);
+    }
+    #build-hud .title { font-weight: 700; color: var(--accent-gold); margin-bottom: 4px; }
+
+    #status-bars {
+      position: fixed; bottom: 88px; left: 16px; width: 240px;
+      display: none; flex-direction: column; gap: 7px; z-index: 10; pointer-events: none;
+      background: rgba(20, 16, 14, 0.72); padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--border-wood);
+    }
+    .bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .bar-label { width: 70px; color: var(--text-main); font-weight: 600; }
+    .bar-bg {
+      flex: 1; height: 10px; background: rgba(0,0,0,0.65);
+      border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12);
+    }
+    .bar-fill { height: 100%; width: 100%; transition: width 0.15s; }
+
+    #hotbar {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: none; gap: 6px; background: var(--bg-panel);
+      padding: 7px; border-radius: 10px; border: 1px solid var(--border-wood);
+      z-index: 10; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    }
+    .slot {
+      width: 56px; height: 56px; background: var(--bg-slot);
+      border: 2px solid #44372b; border-radius: 7px;
+      position: relative; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; font-size: 11px; text-align: center;
+      cursor: pointer; padding: 3px; transition: border-color 0.12s;
+    }
+    .slot:hover { border-color: #8c6d4e; }
+    .slot.active {
+      border-color: var(--accent-gold);
+      background: rgba(217, 119, 6, 0.22);
+      box-shadow: inset 0 0 8px rgba(245, 158, 11, 0.35);
+    }
+    .slot .key-num { position: absolute; top: 2px; left: 4px; font-size: 10px; color: var(--text-muted); font-weight: 700; }
+    .slot .count {
+      position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: 700;
+      color: #fff; text-shadow: 1px 1px 2px #000;
+    }
+    .slot .item-svg { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+    .slot .item-name {
+      font-size: 9px; color: #e2d9cc; overflow: hidden; white-space: nowrap;
+      max-width: 50px; text-overflow: ellipsis; margin-top: 1px;
+    }
+    .slot .count { bottom: 4px; }
+    .slot .dur-bg {
+      position: absolute; bottom: 1px; left: 3px; right: 3px; height: 3px;
+      background: rgba(0,0,0,0.75); border-radius: 2px; overflow: hidden;
+    }
+    .slot .dur-fill { height: 100%; background: linear-gradient(90deg,#16a34a,#4ade80); transition: width 0.15s; }
+
+    .overlay {
+      position: fixed; inset: 0; background: rgba(12, 10, 8, 0.82); backdrop-filter: blur(5px);
+      display: flex; align-items: center; justify-content: center; z-index: 50;
+    }
+    .panel {
+      background: #1c1815; border: 2px solid var(--border-wood); border-radius: 12px;
+      padding: 24px; max-width: 900px; width: 92%; max-height: 88vh; overflow-y: auto;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+    }
+    h1, h2, h3 { margin-bottom: 10px; color: var(--accent-gold); font-weight: 700; }
+    p.muted { color: var(--text-muted); font-size: 13px; margin-bottom: 14px; }
+    input[type="text"] {
+      width: 100%; padding: 10px 12px; border-radius: 7px; border: 1px solid var(--border-wood);
+      background: #120f0d; color: var(--text-main); font-size: 14px; margin-bottom: 14px;
+    }
+    .btn {
+      padding: 10px 16px; border: 1px solid transparent; border-radius: 7px; cursor: pointer;
+      font-weight: 600; font-size: 14px; transition: filter 0.15s;
+    }
+    .btn:hover:not(:disabled) { filter: brightness(1.14); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #2d6a4f; border-color: #40916c; color: #fff; }
+    .btn-secondary { background: #2b241e; color: var(--text-main); border-color: var(--border-wood); }
+    .btn-warn { background: #b45309; border-color: #d97706; color: #fff; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .inv-layout { display: grid; grid-template-columns: 1fr 1.15fr; gap: 22px; }
+    @media (max-width: 760px) { .inv-layout { grid-template-columns: 1fr; } }
+    .inv-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .craft-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; padding-right: 4px; }
+    .craft-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: #14110f; border: 1px solid #3a2e24; border-radius: 8px; padding: 8px 12px;
+    }
+    .craft-left { display: flex; align-items: center; gap: 10px; }
+    .craft-svg { width: 28px; height: 28px; flex-shrink: 0; }
+    .craft-info { font-size: 12px; }
+    .craft-info strong { font-size: 13px; color: var(--text-main); display: block; }
+    .craft-reqs { color: var(--text-muted); margin-top: 2px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 7px 14px; border-radius: 6px; border: 1px solid var(--border-wood);
+      background: #14110f; color: var(--text-muted); cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--accent-amber); color: #120f0d; border-color: var(--accent-gold); }
+    #toast {
+      position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+      background: rgba(45, 106, 79, 0.95); color: #fff; padding: 8px 16px;
+      border-radius: 7px; font-weight: 600; font-size: 13px; display: none; z-index: 100;
+      border: 1px solid rgba(255,255,255,0.2); box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="crosshair"></div>
+  <div id="mine-progress-wrap"><div id="mine-progress-bar"></div></div>
+  <div id="interact-hint"></div>
+  <div id="toast"></div>
+
+  <div id="debug-hud" style="display:none;">
+    <div>FPS: <span id="hud-fps">0</span> | Dzień <span id="hud-day">1</span> (<span id="hud-time">08:00</span>)</div>
+    <div>XYZ: <span id="hud-coords">0, 0, 0</span> | Pochodnia [L]: <span id="hud-torch">WYŁ</span></div>
+    <div>Biom: <span id="hud-biome">-</span> | Pogoda: <span id="hud-weather">Czysto</span></div>
+  </div>
+
+  <div id="build-hud">
+    <div class="title">TRYB BUDOWANIA [B]</div>
+    <div>Element: <strong id="build-name">Podłoga</strong></div>
+    <div>W ekwipunku: <span id="build-count">0</span> szt.</div>
+    <div>Obrót: <span id="build-rot">0°</span> [R] | Zmiana: Rolka / [Q]</div>
+    <div id="build-reason" style="font-size:11px; color:#4ade80; margin-top:4px;">Można postawić</div>
+    <div style="font-size:11px; color:#a89f91; margin-top:4px;">LPM: Postaw | PPM: Rozbierz | [Z]: Cofnij (pełny zwrot)</div>
+  </div>
+
+  <div id="status-bars">
+    <div class="bar-row"><span class="bar-label">Zdrowie</span><div class="bar-bg"><div id="bar-hp" class="bar-fill" style="background:linear-gradient(90deg,#b91c1c,#ef4444);"></div></div></div>
+    <div class="bar-row"><span class="bar-label">Głód</span><div class="bar-bg"><div id="bar-hunger" class="bar-fill" style="background:linear-gradient(90deg,#b45309,#f59e0b);"></div></div></div>
+    <div class="bar-row"><span class="bar-label">Pragnienie</span><div class="bar-bg"><div id="bar-thirst" class="bar-fill" style="background:linear-gradient(90deg,#1d4ed8,#38bdf8);"></div></div></div>
+    <div class="bar-row"><span class="bar-label">Kondycja</span><div class="bar-bg"><div id="bar-stamina" class="bar-fill" style="background:linear-gradient(90deg,#15803d,#22c55e);"></div></div></div>
+    <div class="bar-row" id="oxygen-row" style="display:none;"><span class="bar-label">Tlen</span><div class="bar-bg"><div id="bar-oxygen" class="bar-fill" style="background:linear-gradient(90deg,#0284c7,#7dd3fc);"></div></div></div>
+  </div>
+
+  <div id="hotbar"></div>
+
+  <div id="start-menu" class="overlay">
+    <div class="panel" style="max-width:480px;">
+      <h1>Dzika Kraina Low-Poly</h1>
+      <p class="muted">Mesh x2, tekstury proceduralne, syntezator dźwięków, jaskinie 3D, trawa oraz widok narzędzi w ręce.</p>
+      <label style="font-size:13px; display:block; margin-bottom:6px; color:var(--text-main);">Ziarno świata (Seed):</label>
+      <input type="text" id="seed-input" value="dzika-2026" placeholder="Wpisz dowolny tekst lub liczbę..." />
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-start-new">Nowy Świat</button>
+        <button class="btn btn-secondary" id="btn-load-json-start">Wczytaj z pliku JSON</button>
+      </div>
+      <input type="file" id="json-file-input" accept=".json" style="display:none;" />
+    </div>
+  </div>
+
+  <div id="inv-menu" class="overlay" style="display:none;">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2>Ekwipunek i Crafting [E / C]</h2>
+        <button class="btn btn-secondary" id="btn-close-inv">Zamknij</button>
+      </div>
+      <div class="inv-layout">
+        <div>
+          <h3>Plecak (30 slotów)</h3>
+          <p class="muted">Kliknij slot, aby przenieść na aktywny slot paska (1-9).</p>
+          <div class="inv-grid" id="inv-grid"></div>
+        </div>
+        <div>
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="tools">Narzędzia i Surowce</button>
+            <button class="tab-btn" data-tab="build">Budowle</button>
+            <button class="tab-btn" data-tab="smelt">Piec / Ognisko</button>
+          </div>
+          <div class="craft-list" id="craft-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pause-menu" class="overlay" style="display:none;">
+    <div class="panel" style="max-width:440px;">
+      <h2>Pauza</h2>
+      <p class="muted">Zapis stanu gry w pamięci lub eksport/import do pliku JSON (bez localStorage).</p>
+      <div class="btn-row" style="flex-direction:column;">
+        <button class="btn btn-primary" id="btn-resume">Wznów grę</button>
+        <button class="btn btn-secondary" id="btn-mem-save">Zapisz w pamięci</button>
+        <button class="btn btn-secondary" id="btn-mem-load">Wczytaj z pamięci</button>
+        <button class="btn btn-warn" id="btn-export-json">Eksportuj zapis do JSON</button>
+        <button class="btn btn-secondary" id="btn-import-json-pause">Importuj zapis z JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="textures/textures_data.js"></script>
+  <script src="textures2/textures2_data.js"></script>
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // === 0. DŹWIĘKI PROCEDURALNE (WEB AUDIO API) & TEKSTURY CANVAS ===
+    // =========================================================================
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, endFreq, dur, type = 'triangle', gainVal = 0.12) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur);
+    }
+
+    function playNoiseBurst(dur, filterFreq = 800, gainVal = 0.1) {
+      if (!audioCtx) return;
+      const bufSize = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.value = filterFreq;
+      const gain = audioCtx.createGain();
+      const now = audioCtx.currentTime;
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+      src.start(now);
+    }
+
+    const SFX = {
+      step: (water) => water ? playNoiseBurst(0.12, 1200, 0.08) : playNoiseBurst(0.07, 450, 0.045),
+      hitWood: () => { playTone(150, 70, 0.11, 'square', 0.1); playNoiseBurst(0.07, 900, 0.07); },
+      hitStone: () => { playTone(780, 320, 0.09, 'triangle', 0.11); playNoiseBurst(0.06, 2200, 0.06); },
+      hitFlesh: () => { playTone(200, 80, 0.1, 'sawtooth', 0.09); },
+      treeFall: () => { playTone(110, 42, 0.45, 'sawtooth', 0.14); playNoiseBurst(0.4, 500, 0.12); },
+      build: () => { playTone(240, 140, 0.12, 'triangle', 0.14); },
+      craft: () => { playTone(520, 780, 0.14, 'sine', 0.1); },
+      eat: () => { playNoiseBurst(0.14, 1400, 0.08); },
+      drink: () => { playTone(380, 620, 0.16, 'sine', 0.09); }
+    };
+
+    function createProcTexture(size, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, size);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    // Tekstury są osobnymi plikami PNG w folderze textures/.
+    // Obiekt Texture jest współdzielony przez wszystkie materiały — po załadowaniu
+    // pliku wystarczy podmienić obraz, bez przebudowy świata.
+    function createFileTexture(url, fallbackColor, repeatX = 1, repeatY = 1) {
+      const tex = createProcTexture(8, (ctx, s) => {
+        ctx.fillStyle = fallbackColor; ctx.fillRect(0, 0, s, s);
+      });
+      tex.repeat.set(repeatX, repeatY);
+      // file:// nie pozwala WebGL użyć obrazów z lokalnych plików — używamy
+      // osadzonej wersji PNG (data URI), jeśli jest dostępna.
+      const name = url.split('/').pop().replace(/\.png$/i, '');
+      const src = (window.GAME_TEXTURES2 && window.GAME_TEXTURES2[name])
+        || (window.GAME_TEXTURES && window.GAME_TEXTURES[name])
+        || url;
+      new THREE.TextureLoader().load(src, loaded => {
+        // TextureLoader zwraca Texture — obraz jest w loaded.image.
+        tex.image = loaded.image;
+        tex.needsUpdate = true;
+      }, undefined, () => {});
+      return tex;
+    }
+
+    // Nowe tekstury dostarczone w folderze textures2/.
+    const TEX = {
+      terrain: createFileTexture('textures2/grass.png',         '#5f9e3f'),
+      sand:    createFileTexture('textures2/sand.png',          '#d8b078'),
+      stone:   createFileTexture('textures2/stone.png',         '#9aa3a8'),
+      bark:    createFileTexture('textures2/bark.png',          '#7a4b2a'),
+      leaves:  createFileTexture('textures2/leaves&bushes.png', '#3f7a32'),
+      water:   createFileTexture('textures2/water.png',         '#2a8fd4', 0.25, 0.25)
+    };
+    TEX.wood = TEX.bark; // alias dla istniejących fragmentów kodu
+
+    // =========================================================================
+    // === 1. NOISE (WŁASNY SZUM PERLINA 2D/3D Z ZIARNEM) ===
+    // =========================================================================
+    class SeededNoise {
+      constructor(seedStr) {
+        this.seed = this.hashString(String(seedStr || '12345'));
+        this.perm = new Uint8Array(512);
+        const p = new Uint8Array(256);
+        for (let i = 0; i < 256; i++) p[i] = i;
+        let s = this.seed;
+        for (let i = 255; i > 0; i--) {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          const j = s % (i + 1);
+          const tmp = p[i]; p[i] = p[j]; p[j] = tmp;
+        }
+        for (let i = 0; i < 512; i++) this.perm[i] = p[i & 255];
+      }
+
+      hashString(str) {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return h >>> 0;
+      }
+
+      fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+      lerp(a, b, t) { return a + t * (b - a); }
+
+      grad2(hash, x, y) {
+        const h = hash & 7, u = h < 4 ? x : y, v = h < 4 ? y : x;
+        return ((h & 1) ? -u : u) + ((h & 2) ? -2.0 * v : 2.0 * v) * 0.5;
+      }
+
+      grad3(hash, x, y, z) {
+        const h = hash & 15, u = h < 8 ? x : y, v = h < 4 ? y : (h === 12 || h === 14 ? x : z);
+        return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+      }
+
+      noise2D(x, y) {
+        const X = Math.floor(x) & 255, Y = Math.floor(y) & 255;
+        x -= Math.floor(x); y -= Math.floor(y);
+        const u = this.fade(x), v = this.fade(y);
+        const aa = this.perm[this.perm[X] + Y], ab = this.perm[this.perm[X] + Y + 1];
+        const ba = this.perm[this.perm[X + 1] + Y], bb = this.perm[this.perm[X + 1] + Y + 1];
+        return this.lerp(
+          this.lerp(this.grad2(aa, x, y), this.grad2(ba, x - 1, y), u),
+          this.lerp(this.grad2(ab, x, y - 1), this.grad2(bb, x - 1, y - 1), u),
+          v
+        );
+      }
+
+      noise3D(x, y, z) {
+        const X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
+        x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
+        const u = this.fade(x), v = this.fade(y), w = this.fade(z);
+        const A = this.perm[X] + Y, AA = this.perm[A] + Z, AB = this.perm[A + 1] + Z;
+        const B = this.perm[X + 1] + Y, BA = this.perm[B] + Z, BB = this.perm[B + 1] + Z;
+        return this.lerp(
+          this.lerp(
+            this.lerp(this.grad3(this.perm[AA], x, y, z), this.grad3(this.perm[BA], x - 1, y, z), u),
+            this.lerp(this.grad3(this.perm[AB], x, y - 1, z), this.grad3(this.perm[BB], x - 1, y - 1, z), u),
+            v
+          ),
+          this.lerp(
+            this.lerp(this.grad3(this.perm[AA + 1], x, y, z - 1), this.grad3(this.perm[BA + 1], x - 1, y, z - 1), u),
+            this.lerp(this.grad3(this.perm[AB + 1], x, y - 1, z - 1), this.grad3(this.perm[BB + 1], x - 1, y - 1, z - 1), u),
+            v
+          ),
+          w
+        );
+      }
+
+      fbm2D(x, y, octaves = 4, lacunarity = 2.0, gain = 0.5) {
+        let sum = 0, amp = 1, freq = 1, maxAmp = 0;
+        for (let i = 0; i < octaves; i++) {
+          sum += this.noise2D(x * freq, y * freq) * amp;
+          maxAmp += amp; amp *= gain; freq *= lacunarity;
+        }
+        return sum / maxAmp;
+      }
+
+      hash2(x, z) {
+        let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(this.seed, 1442695041);
+        n = (n ^ (n >>> 13)) >>> 0;
+        n = Math.imul(n, 1274126177) >>> 0;
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+      }
+    }
+
+    // =========================================================================
+    // === 2. ŚWIAT 3D (MESH x2 DOKŁADNIEJSZY, TEKSTURY, JASKINIE, TRAWA) ===
+    // =========================================================================
+    const CHUNK_SIZE = 12;   // 12m
+    const CELL_SIZE = 0.5;   // 0.5m (x2 dokładniej na oś niż 1.0m!)
+    const NX = CHUNK_SIZE / CELL_SIZE; // 24
+    const NY = 68;           // 34m wysokości
+    const NZ = CHUNK_SIZE / CELL_SIZE; // 24
+    const SEA_LEVEL = 10.0;
+    const GROUNDWATER_LEVEL = 8.0;   // poziom wód podziemnych w jaskiniach
+    const WATER_STEP = 1.0;          // siatka symulacji (grubsza — mało lagująca)
+    const WN = CHUNK_SIZE / WATER_STEP; // 12x12 komórek na chunk
+    const MESH_SUB = 4;              // mesh wody 4x gęstszy na oś (16x trójkątów)
+    const MW = WN * MESH_SUB;        // 48x48 na chunk
+    const WATER_EMPTY = -999;
+    const RENDER_DIST = 3;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 220);
+    camera.rotation.order = 'YXZ';
+    scene.add(camera); // Wymagane dla widoku narzędzia w ręce
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.HemisphereLight(0xcbe8ff, 0x3b4d36, 0.65);
+    scene.add(ambientLight);
+    const sunLight = new THREE.DirectionalLight(0xfff4d6, 0.95);
+    sunLight.position.set(50, 80, 40);
+    scene.add(sunLight);
+    scene.fog = new THREE.FogExp2(0x8ecae6, 0.009);
+
+    const torchLight = new THREE.PointLight(0xff9e3d, 0, 18, 1.4);
+    scene.add(torchLight);
+    let torchOn = false;
+
+    // Woda jest budowana razem z chunkami świata (patrz: buildChunkWaterMesh).
+    const waterMat = new THREE.MeshPhongMaterial({
+      map: TEX.water, color: 0xffffff, transparent: true, opacity: 0.82,
+      shininess: 95, side: THREE.DoubleSide, depthWrite: false
+    });
+
+    // Teren mieszza trawę, piasek i kamień w zależności od wysokości i nachylenia.
+    // W kolorach wierzchołków zapisujemy wagi: R=kamień, G=trawa, B=piasek.
+    const terrainMat = new THREE.MeshLambertMaterial({ map: TEX.terrain, vertexColors: true, flatShading: true });
+    terrainMat.onBeforeCompile = (shader) => {
+      shader.uniforms.sandMap = { value: TEX.sand };
+      shader.uniforms.stoneMap = { value: TEX.stone };
+      shader.fragmentShader = 'uniform sampler2D sandMap;\nuniform sampler2D stoneMap;\n' +
+        shader.fragmentShader
+          .replace('#include <map_fragment>', `
+            vec4 grassC = texture2D( map, vUv );
+            vec4 sandC  = texture2D( sandMap, vUv );
+            vec4 stoneC = texture2D( stoneMap, vUv );
+            vec4 sampledDiffuseColor = grassC * vColor.g + sandC * vColor.b + stoneC * vColor.r;
+            diffuseColor *= sampledDiffuseColor;
+          `)
+          .replace('#include <color_fragment>', '');
+    };
+
+    function createGrassBladeGeo() {
+      const p = [
+        -0.16, 0, 0,   0.16, 0, 0,   0.0, 0.52, 0.05,
+        0, 0, -0.16,   0, 0, 0.16,   0.04, 0.48, 0,
+        -0.1, 0, -0.1, 0.1, 0, 0.1,  -0.04, 0.42, 0.02
+      ];
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      g.computeVertexNormals();
+      return g;
+    }
+    const grassGeo = createGrassBladeGeo();
+    const grassMat = new THREE.MeshLambertMaterial({ color: 0x65a30d, flatShading: true, side: THREE.DoubleSide });
+
+    const MAT = {
+      trunk:     new THREE.MeshLambertMaterial({ map: TEX.wood, color: 0xffffff, flatShading: true }),
+      pineLeaf:  new THREE.MeshLambertMaterial({ map: TEX.leaves, color: 0x9fcca0, flatShading: true }),
+      oakLeaf:   new THREE.MeshLambertMaterial({ map: TEX.leaves, color: 0xffffff, flatShading: true }),
+      bush:      new THREE.MeshLambertMaterial({ map: TEX.leaves, color: 0xb9e0af, flatShading: true }),
+      berry:     new THREE.MeshLambertMaterial({ color: 0xc2185b, flatShading: true }),
+      stone:     new THREE.MeshLambertMaterial({ map: TEX.stone, color: 0xffffff, flatShading: true }),
+      coal:      new THREE.MeshLambertMaterial({ color: 0x222629, flatShading: true }),
+      copper:    new THREE.MeshPhongMaterial({ color: 0xd97736, shininess: 60, flatShading: true }),
+      iron:      new THREE.MeshPhongMaterial({ color: 0xcbd5e1, shininess: 70, flatShading: true }),
+      gold:      new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 110, flatShading: true }),
+      diamond:   new THREE.MeshPhongMaterial({ color: 0x4dd0e1, shininess: 160, flatShading: true }),
+      fire:      new THREE.MeshBasicMaterial({ color: 0xff7b00 })
+    };
+
+    const GEO = {
+      trunk:     new THREE.CylinderGeometry(0.16, 0.34, 3.0, 6),
+      root:      new THREE.CylinderGeometry(0.08, 0.16, 0.7, 5),
+      pineCone1: new THREE.ConeGeometry(1.55, 2.3, 7),
+      pineCone2: new THREE.ConeGeometry(1.2, 2.0, 7),
+      pineCone3: new THREE.ConeGeometry(0.8, 1.6, 7),
+      oakCrown:  new THREE.DodecahedronGeometry(1.35, 0),
+      bush:      new THREE.DodecahedronGeometry(0.55, 0),
+      berryDot:  new THREE.IcosahedronGeometry(0.11, 0),
+      branch:    new THREE.CylinderGeometry(0.08, 0.11, 1.1, 5),
+      rockBase:  new THREE.DodecahedronGeometry(0.95, 0),
+      smallRock: new THREE.DodecahedronGeometry(0.45, 0),
+      oreShard:  new THREE.OctahedronGeometry(0.42, 0),
+      shard:     new THREE.TetrahedronGeometry(0.16, 0)
+    };
+
+    const NODE_TYPES = {
+      pine:      { name: 'Sosna',          tool: 'axe',  hard: 1.5, drop: 'wood',       qty: 3, minTier: 0, radius: 0.45, isTree: true, pCol: 0x6d4c41 },
+      oak:       { name: 'Drzewo',         tool: 'axe',  hard: 1.6, drop: 'wood',       qty: 4, minTier: 0, radius: 0.50, isTree: true, pCol: 0x6d4c41 },
+      bush:      { name: 'Krzak jagód',    tool: 'axe',  hard: 0.4, drop: 'berry',      qty: 3, minTier: 0, radius: 0.40, pCol: 0x388e3c },
+      branch:    { name: 'Gałąź',          tool: 'axe',  hard: 0.25,drop: 'stick',      qty: 2, minTier: 0, radius: 0.25, pCol: 0x6d4c41 },
+      smallStone:{ name: 'Luźny kamień',   tool: 'pick', hard: 0.4, drop: 'stone',      qty: 2, minTier: 0, radius: 0.40, pCol: 0x7f8c8d },
+      stone:     { name: 'Głaz',           tool: 'pick', hard: 1.8, drop: 'stone',      qty: 3, minTier: 0, radius: 0.90, pCol: 0x7f8c8d },
+      coal:      { name: 'Złoże węgla',    tool: 'pick', hard: 2.1, drop: 'coal',       qty: 3, minTier: 0, radius: 0.85, pCol: 0x222629 },
+      copper:    { name: 'Ruda miedzi',    tool: 'pick', hard: 2.7, drop: 'copper_ore', qty: 2, minTier: 1, radius: 0.85, pCol: 0xd97736 },
+      iron:      { name: 'Ruda żelaza',    tool: 'pick', hard: 3.4, drop: 'iron_ore',   qty: 2, minTier: 2, radius: 0.85, pCol: 0xb0bec5 },
+      gold:      { name: 'Ruda złota',     tool: 'pick', hard: 4.4, drop: 'gold_ore',   qty: 2, minTier: 3, radius: 0.85, pCol: 0xfacc15 },
+      diamond:   { name: 'Ruda diamentów', tool: 'pick', hard: 5.6, drop: 'diamond',    qty: 2, minTier: 4, radius: 0.85, pCol: 0x4dd0e1 }
+    };
+
+    let worldSeed = 'dzika-2026';
+    let noiseGen = new SeededNoise(worldSeed);
+    const chunks = new Map();
+    const removedNodes = new Set();
+    // Rejestr drzew zapobiega nadmiernemu zagęszczeniu — działa też między chunkami.
+    const treeCells = new Map();
+    const TREE_SPACING = 3.6;
+    function treeCellKey(x, z) { return `${Math.floor(x / TREE_SPACING)},${Math.floor(z / TREE_SPACING)}`; }
+    function treeTooClose(x, z) {
+      const cx = Math.floor(x / TREE_SPACING), cz = Math.floor(z / TREE_SPACING);
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const t = treeCells.get(`${cx + dx},${cz + dz}`);
+          if (t && Math.hypot(t.pos.x - x, t.pos.z - z) < TREE_SPACING) return true;
+        }
+      }
+      return false;
+    }
+    function registerTree(node) { treeCells.set(treeCellKey(node.pos.x, node.pos.z), node); }
+    function unregisterTree(node) {
+      const key = treeCellKey(node.pos.x, node.pos.z);
+      if (treeCells.get(key) === node) treeCells.delete(key);
+    }
+    const terrainEdits = [];
+    const fallingTrees = [];
+    const hitParticles = [];
+
+    function chunkKey(cx, cz) { return `${cx},${cz}`; }
+
+    // === WODA W MESHU CHUNKÓW — siatka 1m, przepływ przez tanią relaksację ===
+    const waterState = new Map();   // klucz chunka -> Float32Array poziomów wody
+    const waterSources = new Map(); // klucz chunka -> Uint8Array (1=morze, 2=wody podziemne)
+    const dirtyWaterChunks = new Set();
+    let waterStepTimer = 0;
+
+    const WI = (i, j) => j * WN + i;
+
+    function getWaterField(cx, cz) {
+      const key = chunkKey(cx, cz);
+      let f = waterState.get(key);
+      if (!f) { f = new Float32Array(WN * WN).fill(WATER_EMPTY); waterState.set(key, f); }
+      return f;
+    }
+
+    function getWaterSources(cx, cz) {
+      const key = chunkKey(cx, cz);
+      let s = waterSources.get(key);
+      if (!s) { s = new Uint8Array(WN * WN); waterSources.set(key, s); }
+      return s;
+    }
+
+    function waterCell(wx, wz, cx, cz) {
+      const i = Math.floor((wx - cx * CHUNK_SIZE) / WATER_STEP);
+      const j = Math.floor((wz - cz * CHUNK_SIZE) / WATER_STEP);
+      return [Math.max(0, Math.min(WN - 1, i)), Math.max(0, Math.min(WN - 1, j))];
+    }
+
+    function getWaterLevelWorld(wx, wz) {
+      const cx = Math.floor(wx / CHUNK_SIZE), cz = Math.floor(wz / CHUNK_SIZE);
+      const f = waterState.get(chunkKey(cx, cz));
+      if (!f) return WATER_EMPTY;
+      const [i, j] = waterCell(wx, wz, cx, cz);
+      return f[WI(i, j)];
+    }
+
+    function initChunkWater(cx, cz) {
+      const key = chunkKey(cx, cz);
+      if (waterState.has(key)) return; // np. wczytany zapis
+      const f = getWaterField(cx, cz), s = getWaterSources(cx, cz);
+      const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+      for (let j = 0; j < WN; j++) {
+        for (let i = 0; i < WN; i++) {
+          const wx = x0 + (i + 0.5) * WATER_STEP, wz = z0 + (j + 0.5) * WATER_STEP;
+          const surfH = getTerrainHeight(wx, wz);
+          const idx = WI(i, j);
+          if (surfH < SEA_LEVEL) { f[idx] = SEA_LEVEL; s[idx] = 1; }
+          else if (getDensity(wx, GROUNDWATER_LEVEL, wz) <= 0) { f[idx] = GROUNDWATER_LEVEL; s[idx] = 2; }
+        }
+      }
+      reconcileWaterBorders(cx, cz);
+    }
+
+    // Wyrównaj poziomy na styku nowo załadowanego chunka z już istniejącymi.
+    function reconcileWaterBorders(cx, cz) {
+      const f = getWaterField(cx, cz), s = getWaterSources(cx, cz);
+      const pairs = [];
+      for (let i = 0; i < WN; i++) {
+        pairs.push([i, 0, i, WN - 1, cx, cz - 1]);
+        pairs.push([i, WN - 1, i, 0, cx, cz + 1]);
+      }
+      for (let j = 0; j < WN; j++) {
+        pairs.push([0, j, WN - 1, j, cx - 1, cz]);
+        pairs.push([WN - 1, j, 0, j, cx + 1, cz]);
+      }
+      for (const [i, j, ni, nj, ncx, ncz] of pairs) {
+        const nk = chunkKey(ncx, ncz), nf = waterState.get(nk);
+        if (!nf) continue;
+        const idx = WI(i, j), nidx = WI(ni, nj);
+        let a = f[idx], b = nf[nidx];
+        if (a <= WATER_EMPTY + 1 && b <= WATER_EMPTY + 1) continue;
+        const wx = cx * CHUNK_SIZE + (i + 0.5) * WATER_STEP;
+        const wz = cz * CHUNK_SIZE + (j + 0.5) * WATER_STEP;
+        if (a <= WATER_EMPTY + 1) {
+          if (getDensity(wx, b - 0.3, wz) > 0) continue;
+          a = b - 0.12;
+        } else if (b <= WATER_EMPTY + 1) {
+          b = a - 0.12;
+        } else {
+          const avg = (a + b) * 0.5; a = avg; b = avg;
+        }
+        if (!s[idx]) f[idx] = a;
+        const ns = waterSources.get(nk);
+        if (!ns || !ns[nidx]) nf[nidx] = b;
+        dirtyWaterChunks.add(chunkKey(cx, cz));
+        dirtyWaterChunks.add(nk);
+      }
+    }
+
+    // Globalne indeksy komórek — dzięki nim sąsiednie chunki liczą identyczne
+    // wysokości wierzchołków na wspólnej krawędzi (brak pęknięć na granicy).
+    function getWaterLevelCell(gx, gz) {
+      const cx = Math.floor(gx / WN), cz = Math.floor(gz / WN);
+      const f = waterState.get(chunkKey(cx, cz));
+      if (!f) return WATER_EMPTY;
+      return f[WI(gx - cx * WN, gz - cz * WN)];
+    }
+
+    function waterSurfaceCell(gx, gz) {
+      const lvl = getWaterLevelCell(gx, gz);
+      if (lvl <= WATER_EMPTY + 1) return WATER_EMPTY;
+      const wx = (gx + 0.5) * WATER_STEP, wz = (gz + 0.5) * WATER_STEP;
+      let y = Math.min(lvl, SEA_LEVEL + 0.05);
+      // Pod sklepieniem jaskini znajdź najwyższą pustkę poniżej poziomu wody.
+      for (let k = 0; k < 12 && y > 2.5; k++) {
+        if (getDensity(wx, y, wz) <= 0) return y;
+        y -= 0.4;
+      }
+      return WATER_EMPTY; // cała kolumna jest lita — nie rysuj wody w skale
+    }
+
+    function buildChunkWaterMesh(cx, cz) {
+      // Siatka symulacji (1m) jest interpolowana na gęstszą siatkę meshu (0.25m).
+      // Wierzchołki liczone globalnie — identyczne na granicach chunków.
+      const simCache = new Map();
+      const simSurface = (gx, gz) => {
+        const k = gx + ',' + gz;
+        if (simCache.has(k)) return simCache.get(k);
+        const y = waterSurfaceCell(gx, gz);
+        simCache.set(k, y);
+        return y;
+      };
+      const meshSurface = (mx, mz) => {
+        const sx = mx / MESH_SUB, sz = mz / MESH_SUB;
+        const x0 = Math.floor(sx), z0 = Math.floor(sz);
+        const tx = sx - x0, tz = sz - z0;
+        let sum = 0, wsum = 0;
+        const w00 = (1 - tx) * (1 - tz), w10 = tx * (1 - tz);
+        const w01 = (1 - tx) * tz, w11 = tx * tz;
+        const corners = [[x0, z0, w00], [x0 + 1, z0, w10], [x0, z0 + 1, w01], [x0 + 1, z0 + 1, w11]];
+        for (const [gx, gz, w] of corners) {
+          if (w <= 0) continue;
+          const y = simSurface(gx, gz);
+          if (y > WATER_EMPTY + 1) { sum += y * w; wsum += w; }
+        }
+        return wsum > 0.001 ? sum / wsum : WATER_EMPTY;
+      };
+
+      const positions = [], uvs = [];
+      const meshStep = WATER_STEP / MESH_SUB;
+      const baseX = cx * MW, baseZ = cz * MW;
+      const nodeRow = MW + 1;
+      const nodes = new Float32Array(nodeRow * nodeRow);
+      for (let j = 0; j <= MW; j++) {
+        for (let i = 0; i <= MW; i++) nodes[j * nodeRow + i] = meshSurface(baseX + i, baseZ + j);
+      }
+      const at = (i, j) => nodes[j * nodeRow + i];
+      for (let j = 0; j < MW; j++) {
+        for (let i = 0; i < MW; i++) {
+          const mx = baseX + i, mz = baseZ + j;
+          const a = at(i, j), b = at(i + 1, j);
+          const c = at(i, j + 1), d = at(i + 1, j + 1);
+          let wet = 0, sum = 0;
+          for (const y of [a, b, c, d]) if (y > WATER_EMPTY + 1) { wet++; sum += y; }
+          if (wet === 0) continue;
+          const avg = sum / wet;
+          const wx = (mx + 0.5) * meshStep, wz = (mz + 0.5) * meshStep;
+          if (getDensity(wx, avg, wz) > 0) continue; // nie rysuj wody w środku skały
+          const yy = (v) => v > WATER_EMPTY + 1 ? v : avg;
+          const ax = mx * meshStep, bx = (mx + 1) * meshStep;
+          const az = mz * meshStep, bz = (mz + 1) * meshStep;
+          positions.push(ax, yy(a), az, bx, yy(b), az, bx, yy(d), bz,
+                         ax, yy(a), az, bx, yy(d), bz, ax, yy(c), bz);
+          uvs.push(ax, az, bx, az, bx, bz, ax, az, bx, bz, ax, bz);
+        }
+      }
+      if (positions.length === 0) return null;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, waterMat);
+      mesh.renderOrder = 1;
+      return mesh;
+    }
+
+    // Kopanie poniżej poziomu wód podziemnych otwiera dopływ wody do wykopu.
+    function disturbWater(wx, wy, wz) {
+      if (wy > SEA_LEVEL + 0.5) return;
+      const cx = Math.floor(wx / CHUNK_SIZE), cz = Math.floor(wz / CHUNK_SIZE);
+      const f = getWaterField(cx, cz), [i, j] = waterCell(wx, wz, cx, cz);
+      const idx = WI(i, j);
+      const target = Math.min(Math.max(wy + 0.7, GROUNDWATER_LEVEL - 2), SEA_LEVEL);
+      if (f[idx] < target) { f[idx] = target; dirtyWaterChunks.add(chunkKey(cx, cz)); }
+    }
+
+    function stepWater(dt) {
+      waterStepTimer += dt;
+      if (waterStepTimer < 0.18) return;
+      waterStepTimer = 0;
+      for (const ch of chunks.values()) {
+        const f = ch.waterField, s = ch.waterSources;
+        let changed = false;
+        for (let j = 0; j < WN; j++) {
+          for (let i = 0; i < WN; i++) {
+            const idx = WI(i, j);
+            let a = f[idx];
+            if (s[idx]) { a = s[idx] === 1 ? SEA_LEVEL : GROUNDWATER_LEVEL; f[idx] = a; }
+            if (a <= WATER_EMPTY + 1) continue;
+            for (const [di, dj] of [[1, 0], [0, 1]]) {
+              let ni = i + di, nj = j + dj, ncx = ch.cx, ncz = ch.cz;
+              if (ni >= WN) { ni = 0; ncx++; }
+              if (nj >= WN) { nj = 0; ncz++; }
+              const nk = chunkKey(ncx, ncz);
+              const nf = (ncx === ch.cx && ncz === ch.cz) ? f : waterState.get(nk);
+              if (!nf) continue; // nie twórz pustych pól dla niezaładowanych chunków
+              const nidx = WI(ni, nj);
+              const ns = (ncx === ch.cx && ncz === ch.cz) ? s : waterSources.get(nk);
+              if (ns && ns[nidx]) continue; // nie przelewaj wody do komórki źródłowej
+              const bx = ncx * CHUNK_SIZE + (ni + 0.5) * WATER_STEP;
+              const bz = ncz * CHUNK_SIZE + (nj + 0.5) * WATER_STEP;
+              let b = nf[nidx];
+              if (b <= WATER_EMPTY + 1) {
+                if (getDensity(bx, a - 0.3, bz) > 0) continue;
+                const cap = a <= GROUNDWATER_LEVEL + 0.1 ? GROUNDWATER_LEVEL : SEA_LEVEL;
+                b = Math.min(a - 0.15, cap);
+              }
+              const diff = f[idx] - b;
+              if (diff > 0.03) {
+                const flow = Math.min(diff * 0.16, 0.35);
+                f[idx] -= flow; nf[nidx] = b + flow;
+                changed = true;
+                if (ncx !== ch.cx || ncz !== ch.cz) dirtyWaterChunks.add(nk);
+              }
+            }
+          }
+        }
+        if (changed) dirtyWaterChunks.add(chunkKey(ch.cx, ch.cz));
+      }
+    }
+
+    function updateDirtyWater(maxPerFrame = 1) {
+      let done = 0;
+      for (const key of dirtyWaterChunks) {
+        const ch = chunks.get(key);
+        if (ch) {
+          if (ch.waterMesh) { scene.remove(ch.waterMesh); ch.waterMesh.geometry.dispose(); }
+          ch.waterMesh = buildChunkWaterMesh(ch.cx, ch.cz);
+          if (ch.waterMesh) scene.add(ch.waterMesh);
+        }
+        dirtyWaterChunks.delete(key);
+        if (++done >= maxPerFrame) break;
+      }
+    }
+
+    function getTerrainHeight(wx, wz) {
+      const base = noiseGen.fbm2D(wx * 0.015, wz * 0.015, 4) * 11 + 13.5;
+      const mountain = Math.pow(Math.max(0, noiseGen.fbm2D(wx * 0.01 + 100, wz * 0.01 + 100, 3)), 1.4) * 24;
+      const river = Math.abs(noiseGen.noise2D(wx * 0.01 - 50, wz * 0.01 - 50));
+      let h = base + mountain;
+      if (river < 0.065) h -= (0.065 - river) * 75;
+      return Math.max(4, Math.min(32, h));
+    }
+
+    function getDensity(wx, wy, wz, localEdits = terrainEdits, preSurfH = null) {
+      if (wy < 2.0) return 5.0;
+      if (wy > 34.0) return -5.0;
+      const surfH = preSurfH !== null ? preSurfH : getTerrainHeight(wx, wz);
+      let d = surfH - wy;
+      if (d < -1.0 && localEdits.length === 0) return d; // Szybkie odrzucenie nieba
+
+      if (wy < 27.0 && wy > 3.0 && d > -1.5) {
+        const c1 = noiseGen.noise3D(wx * 0.055, wy * 0.075, wz * 0.055);
+        const c2 = noiseGen.noise3D(wx * 0.055 + 41.3, wy * 0.075 + 17.7, wz * 0.055 + 83.1);
+        const tunnel = c1 * c1 + c2 * c2;
+        if (tunnel < 0.042) d -= (0.042 - tunnel) * 130.0;
+        const chamber = noiseGen.noise3D(wx * 0.032 + 120, wy * 0.045, wz * 0.032 + 120);
+        if (chamber > 0.36) d -= (chamber - 0.36) * 24.0;
+      }
+
+      for (let i = 0; i < localEdits.length; i++) {
+        const e = localEdits[i];
+        const dx = wx - e.x, dy = wy - e.y, dz = wz - e.z;
+        const distSq = dx * dx + dy * dy + dz * dz;
+        const maxR = e.r + 1.0;
+        if (distSq < maxR * maxR) {
+          const dist = Math.sqrt(distSq);
+          if (dist < e.r) d -= (e.r - dist) * 3.0 + 0.5;
+        }
+      }
+      return d;
+    }
+
+    function getBiomeName(wx, wy, wz) {
+      const surfH = getTerrainHeight(wx, wz);
+      if (wy < surfH - 2.2) return 'Jaskinia';
+      if (surfH < SEA_LEVEL - 0.3) return 'Jezioro / Rzeka';
+      if (surfH < SEA_LEVEL + 1.3) return 'Plaża';
+      if (surfH > 26) return 'Wysokie szczyty';
+      if (surfH > 19) return 'Skaliste wzgórza';
+      const f = noiseGen.noise2D(wx * 0.02 + 300, wz * 0.02 + 300);
+      return f > 0.08 ? 'Las' : 'Polana';
+    }
+
+    const TETRA = [[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
+    const CUBE_OFF = [[0,0,0],[1,0,0],[1,0,1],[0,0,1],[0,1,0],[1,1,0],[1,1,1],[0,1,1]];
+
+    function buildWorldMeshChunk(cx, cz) {
+      const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+      const localEdits = terrainEdits.filter(e =>
+        e.x >= x0 - 4 && e.x <= x0 + CHUNK_SIZE + 4 && e.z >= z0 - 4 && e.z <= z0 + CHUNK_SIZE + 4
+      );
+
+      const sx = NX + 1, sy = NY + 1, sz = NZ + 1;
+      // Cache wysokości powierzchni dla chunka (70x szybciej przy CELL_SIZE = 0.5!)
+      const surfCache = new Float32Array(sx * sz);
+      for (let z = 0; z < sz; z++) {
+        for (let x = 0; x < sx; x++) {
+          surfCache[z * sx + x] = getTerrainHeight(x0 + x * CELL_SIZE, z0 + z * CELL_SIZE);
+        }
+      }
+
+      const field = new Float32Array(sx * sy * sz);
+      const fIdx = (x, y, z) => (y * sz + z) * sx + x;
+      for (let y = 0; y < sy; y++) {
+        const wy = y * CELL_SIZE;
+        for (let z = 0; z < sz; z++) {
+          const wz = z0 + z * CELL_SIZE;
+          for (let x = 0; x < sx; x++) {
+            field[fIdx(x, y, z)] = getDensity(x0 + x * CELL_SIZE, wy, wz, localEdits, surfCache[z * sx + x]);
+          }
+        }
+      }
+
+      const positions = [], colors = [], uvs = [];
+      const tmpC = new THREE.Color(), vPos = new Array(8), vVal = new Float32Array(8);
+
+      const interp = (p1, p2, v1, v2) => {
+        const t = v1 / (v1 - v2);
+        return [p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1]), p1[2] + t * (p2[2] - p1[2])];
+      };
+
+      const pushTri = (a, b, c, airRef) => {
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+
+        const mx = (a[0] + b[0] + c[0]) / 3, my = (a[1] + b[1] + c[1]) / 3, mz = (a[2] + b[2] + c[2]) / 3;
+        if (nx * (airRef[0] - mx) + ny * (airRef[1] - my) + nz * (airRef[2] - mz) < 0) {
+          const tmp = b; b = c; c = tmp;
+          nx = -nx; ny = -ny; nz = -nz;
+        }
+
+        positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+        uvs.push(a[0]*0.35 + a[1]*0.15, a[2]*0.35 + a[1]*0.15, b[0]*0.35 + b[1]*0.15, b[2]*0.35 + b[1]*0.15, c[0]*0.35 + c[1]*0.15, c[2]*0.35 + c[1]*0.15);
+
+        const surfH = getTerrainHeight(mx, mz);
+        let wr = 0, wg = 0, wb = 0; // wagi: kamień, trawa, piasek
+        if (my < surfH - 1.4) wr = 1;                                  // wnętrze ziemi
+        else if (my < SEA_LEVEL + 1.2 && ny > 0.45) wb = 1;             // plaża
+        else if (my > 26.5 && ny > 0.5) wr = 1;                         // wysokie szczyty
+        else if (ny < 0.62 || my > 20.5) { wr = 0.75; wg = 0.25; }       // strome zbocza
+        else wg = 1;                                                    // trawa
+
+        const shade = 0.94 + noiseGen.hash2(Math.floor(mx * 2), Math.floor(mz * 2)) * 0.12;
+        for (let k = 0; k < 3; k++) colors.push(wr * shade, wg * shade, wb * shade);
+      };
+
+      for (let y = 0; y < NY; y++) {
+        for (let z = 0; z < NZ; z++) {
+          for (let x = 0; x < NX; x++) {
+            let hasPos = false, hasNeg = false;
+            for (let i = 0; i < 8; i++) {
+              const ox = CUBE_OFF[i][0], oy = CUBE_OFF[i][1], oz = CUBE_OFF[i][2];
+              const val = field[fIdx(x + ox, y + oy, z + oz)];
+              vVal[i] = val;
+              if (val > 0) hasPos = true; else hasNeg = true;
+              vPos[i] = [x0 + (x + ox) * CELL_SIZE, (y + oy) * CELL_SIZE, z0 + (z + oz) * CELL_SIZE];
+            }
+            if (!hasPos || !hasNeg) continue;
+
+            for (const tet of TETRA) {
+              const inside = [], outside = [];
+              for (const idx of tet) if (vVal[idx] > 0) inside.push(idx); else outside.push(idx);
+              if (inside.length === 0 || outside.length === 0) continue;
+
+              const airRef = [0, 0, 0];
+              for (const oi of outside) { airRef[0] += vPos[oi][0]; airRef[1] += vPos[oi][1]; airRef[2] += vPos[oi][2]; }
+              airRef[0] /= outside.length; airRef[1] /= outside.length; airRef[2] /= outside.length;
+
+              if (inside.length === 1) {
+                const i0 = inside[0];
+                pushTri(interp(vPos[i0], vPos[outside[0]], vVal[i0], vVal[outside[0]]), interp(vPos[i0], vPos[outside[1]], vVal[i0], vVal[outside[1]]), interp(vPos[i0], vPos[outside[2]], vVal[i0], vVal[outside[2]]), airRef);
+              } else if (outside.length === 1) {
+                const o0 = outside[0];
+                pushTri(interp(vPos[inside[0]], vPos[o0], vVal[inside[0]], vVal[o0]), interp(vPos[inside[1]], vPos[o0], vVal[inside[1]], vVal[o0]), interp(vPos[inside[2]], vPos[o0], vVal[inside[2]], vVal[o0]), airRef);
+              } else {
+                const i0 = inside[0], i1 = inside[1], o0 = outside[0], o1 = outside[1];
+                const p00 = interp(vPos[i0], vPos[o0], vVal[i0], vVal[o0]), p01 = interp(vPos[i0], vPos[o1], vVal[i0], vVal[o1]);
+                const p10 = interp(vPos[i1], vPos[o0], vVal[i1], vVal[o0]), p11 = interp(vPos[i1], vPos[o1], vVal[i1], vVal[o1]);
+                pushTri(p00, p01, p11, airRef); pushTri(p00, p11, p10, airRef);
+              }
+            }
+          }
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, terrainMat);
+      scene.add(mesh);
+      return mesh;
+    }
+
+    function buildChunkGrass(cx, cz) {
+      const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+      const matrices = [], dummy = new THREE.Object3D();
+      for (let i = 0; i < 65; i++) {
+        const wx = x0 + noiseGen.hash2(cx * 53 + i, cz * 29 - i) * CHUNK_SIZE;
+        const wz = z0 + noiseGen.hash2(cx * 17 - i, cz * 61 + i) * CHUNK_SIZE;
+        const h = getTerrainHeight(wx, wz);
+        if (h < SEA_LEVEL + 1.4 || h > 19.5 || getDensity(wx, h - 0.5, wz) <= 0) continue;
+        const slope = Math.max(Math.abs(getTerrainHeight(wx + 0.8, wz) - h), Math.abs(getTerrainHeight(wx, wz + 0.8) - h));
+        if (slope > 0.45) continue;
+        dummy.position.set(wx, h - 0.1, wz);
+        dummy.rotation.y = noiseGen.hash2(i, cx + cz) * Math.PI * 2;
+        const sc = 0.7 + noiseGen.hash2(cx + i, cz - i) * 0.65;
+        dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+        matrices.push(dummy.matrix.clone());
+      }
+      if (matrices.length === 0) return null;
+      const inst = new THREE.InstancedMesh(grassGeo, grassMat, matrices.length);
+      for (let i = 0; i < matrices.length; i++) inst.setMatrixAt(i, matrices[i]);
+      inst.instanceMatrix.needsUpdate = true;
+      scene.add(inst);
+      return inst;
+    }
+
+    function createNodeMesh(type, scale) {
+      const grp = new THREE.Group();
+      if (type === 'pine') {
+        const trunk = new THREE.Mesh(GEO.trunk, MAT.trunk); trunk.position.y = 1.5; grp.add(trunk);
+        for (let i = 0; i < 3; i++) {
+          const r = new THREE.Mesh(GEO.root, MAT.trunk);
+          const a = i * 2.1; r.position.set(Math.cos(a) * 0.25, 0.2, Math.sin(a) * 0.25);
+          r.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); grp.add(r);
+        }
+        const c1 = new THREE.Mesh(GEO.pineCone1, MAT.pineLeaf); c1.position.y = 2.7;
+        const c2 = new THREE.Mesh(GEO.pineCone2, MAT.pineLeaf); c2.position.y = 3.8;
+        const c3 = new THREE.Mesh(GEO.pineCone3, MAT.pineLeaf); c3.position.y = 4.8;
+        grp.add(c1, c2, c3);
+      } else if (type === 'oak') {
+        const trunk = new THREE.Mesh(GEO.trunk, MAT.trunk); trunk.position.y = 1.4; grp.add(trunk);
+        for (let i = 0; i < 3; i++) {
+          const cr = new THREE.Mesh(GEO.oakCrown, MAT.oakLeaf);
+          const a = i * 2.1;
+          cr.position.set(Math.cos(a) * 0.45, 3.2 + (i % 2) * 0.4, Math.sin(a) * 0.45);
+          cr.scale.setScalar(i === 0 ? 1.0 : 0.75); grp.add(cr);
+        }
+      } else if (type === 'bush') {
+        for (let i = 0; i < 2; i++) {
+          const b = new THREE.Mesh(GEO.bush, MAT.bush);
+          b.position.set(i * 0.25 - 0.12, 0.38, (1 - i) * 0.15); grp.add(b);
+        }
+        for (let i = 0; i < 5; i++) {
+          const dot = new THREE.Mesh(GEO.berryDot, MAT.berry);
+          const ang = i * 1.25;
+          dot.position.set(Math.cos(ang) * 0.45, 0.48 + (i % 2) * 0.15, Math.sin(ang) * 0.45); grp.add(dot);
+        }
+      } else if (type === 'branch') {
+        const br = new THREE.Mesh(GEO.branch, MAT.trunk); br.rotation.z = Math.PI / 2; br.position.y = 0.12; grp.add(br);
+      } else if (type === 'smallStone') {
+        const sr = new THREE.Mesh(GEO.smallRock, MAT.stone); sr.position.y = 0.25; sr.scale.set(1.1, 0.7, 1.0); grp.add(sr);
+      } else {
+        const rock = new THREE.Mesh(GEO.rockBase, MAT.stone); rock.position.y = 0.5; rock.scale.set(1.15, 0.8, 1.0); grp.add(rock);
+        const rock2 = new THREE.Mesh(GEO.smallRock, MAT.stone); rock2.position.set(0.6, 0.3, 0.3); grp.add(rock2);
+        if (type !== 'stone') {
+          const oreMat = MAT[type];
+          for (let i = 0; i < 4; i++) {
+            const shard = new THREE.Mesh(GEO.oreShard, oreMat);
+            const a = i * 1.6;
+            shard.position.set(Math.cos(a) * 0.55, 0.65 + (i % 2) * 0.2, Math.sin(a) * 0.55);
+            shard.rotation.set(i, i * 0.7, 0.4); grp.add(shard);
+          }
+        }
+      }
+      grp.scale.setScalar(scale); return grp;
+    }
+
+    function populateChunkNodes(cx, cz) {
+      const nodes = [], x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+      for (let i = 0; i < 12; i++) {
+        const key = `${cx},${cz},${i}`;
+        if (removedNodes.has(key)) continue;
+        const wx = x0 + 1 + noiseGen.hash2(cx * 31 + i, cz * 17 - i) * (CHUNK_SIZE - 2);
+        const wz = z0 + 1 + noiseGen.hash2(cx * 19 - i, cz * 43 + i) * (CHUNK_SIZE - 2);
+        const h = getTerrainHeight(wx, wz);
+        if (h < SEA_LEVEL + 1.3 || getDensity(wx, h - 0.5, wz) < 0) continue;
+
+        const slope = Math.max(Math.abs(getTerrainHeight(wx + 1, wz) - h), Math.abs(getTerrainHeight(wx, wz + 1) - h));
+        const rType = noiseGen.hash2(Math.floor(wx * 3), Math.floor(wz * 3));
+        const forestNoise = noiseGen.noise2D(wx * 0.02 + 300, wz * 0.02 + 300);
+
+        let type = null;
+        if (h > 20 || slope > 0.65) {
+          const vein = noiseGen.noise2D(wx * 0.09 + 70, wz * 0.09 + 70);
+          if (h > 27 && vein > 0.50 && rType > 0.88) type = 'diamond';
+          else if (h > 25 && vein > 0.44 && rType > 0.75) type = 'gold';
+          else if (h > 22 && vein > 0.35 && rType > 0.68) type = 'iron';
+          else if (vein > 0.28 && rType > 0.64) type = 'copper';
+          else if (vein > 0.22 && rType > 0.58) type = 'coal';
+          else if (rType > 0.78) type = 'stone';
+          else if (rType > 0.68) type = 'smallStone';
+        } else {
+          const treeChance = forestNoise > 0.05 ? 0.50 : 0.14;
+          if (rType < treeChance) type = h > 16 ? 'pine' : (rType < treeChance * 0.5 ? 'oak' : 'pine');
+          else if (rType > 0.90) type = 'bush';
+          else if (rType > 0.83) type = 'branch';
+          else if (rType > 0.78) type = 'smallStone';
+        }
+        if (!type) continue;
+        if (NODE_TYPES[type].isTree && treeTooClose(wx, wz)) continue; // zbyt blisko innego drzewa
+        const scale = 0.8 + noiseGen.hash2(i + 5, cx + cz) * 0.45;
+        const mesh = createNodeMesh(type, scale);
+        mesh.position.set(wx, h - 0.2, wz); mesh.rotation.y = rType * Math.PI * 2; scene.add(mesh);
+        const def = NODE_TYPES[type];
+        const nodeObj = { key, type, pos: new THREE.Vector3(wx, h, wz), radius: def.radius * scale, hp: def.hard, maxHp: def.hard, mesh, box: new THREE.Box3().setFromObject(mesh) };
+        mesh.traverse(c => { if (c.isMesh) c.userData.node = nodeObj; });
+        if (def.isTree) registerTree(nodeObj);
+        nodes.push(nodeObj);
+      }
+
+      for (let c = 0; c < 4; c++) {
+        const key = `${cx},${cz},ug_${c}`;
+        if (removedNodes.has(key)) continue;
+        const wx = x0 + 2 + noiseGen.hash2(cx + c * 7, cz - c) * (CHUNK_SIZE - 4);
+        const wz = z0 + 2 + noiseGen.hash2(cx - c, cz + c * 11) * (CHUNK_SIZE - 4);
+        const surfH = getTerrainHeight(wx, wz);
+        for (let wy = 5; wy < surfH - 4; wy += 2) {
+          if (getDensity(wx, wy, wz) <= 0 && getDensity(wx, wy - 1.5, wz) > 0) {
+            const oType = wy < 7 ? (c % 2 === 0 ? 'diamond' : 'gold')
+              : (wy < 10 ? (c % 2 === 0 ? 'gold' : 'iron') : (c % 2 === 0 ? 'iron' : 'coal'));
+            const mesh = createNodeMesh(oType, 0.85); mesh.position.set(wx, wy - 0.3, wz); scene.add(mesh);
+            const def = NODE_TYPES[oType];
+            const nodeObj = { key, type: oType, pos: new THREE.Vector3(wx, wy, wz), radius: def.radius * 0.85, hp: def.hard, maxHp: def.hard, mesh, box: new THREE.Box3().setFromObject(mesh) };
+            mesh.traverse(ch => { if (ch.isMesh) ch.userData.node = nodeObj; });
+            nodes.push(nodeObj); break;
+          }
+        }
+      }
+      return nodes;
+    }
+
+    function updateChunksAroundPlayer(maxPerFrame = 1) {
+      const pcx = Math.floor(player.pos.x / CHUNK_SIZE), pcz = Math.floor(player.pos.z / CHUNK_SIZE);
+      for (const [key, ch] of chunks.entries()) {
+        if (Math.abs(ch.cx - pcx) > RENDER_DIST + 1 || Math.abs(ch.cz - pcz) > RENDER_DIST + 1) {
+          scene.remove(ch.terrainMesh); ch.terrainMesh.geometry.dispose();
+          if (ch.grassMesh) scene.remove(ch.grassMesh);
+          if (ch.waterMesh) { scene.remove(ch.waterMesh); ch.waterMesh.geometry.dispose(); }
+          for (const n of ch.nodes) scene.remove(n.mesh);
+          chunks.delete(key);
+        }
+      }
+      let built = 0;
+      for (let r = 0; r <= RENDER_DIST; r++) {
+        for (let dx = -r; dx <= r; dx++) {
+          for (let dz = -r; dz <= r; dz++) {
+            const cx = pcx + dx, cz = pcz + dz, key = chunkKey(cx, cz);
+            if (!chunks.has(key)) {
+              const terrainMesh = buildWorldMeshChunk(cx, cz);
+              const grassMesh = buildChunkGrass(cx, cz);
+              const nodes = populateChunkNodes(cx, cz);
+              initChunkWater(cx, cz);
+              const waterField = getWaterField(cx, cz);
+              const waterSources = getWaterSources(cx, cz);
+              const waterMesh = buildChunkWaterMesh(cx, cz);
+              if (waterMesh) scene.add(waterMesh);
+              chunks.set(key, { cx, cz, terrainMesh, grassMesh, nodes, waterField, waterSources, waterMesh });
+              built++;
+              if (built >= maxPerFrame) return;
+            }
+          }
+        }
+      }
+    }
+
+    function rebuildChunksAt(wx, wz) {
+      for (const ch of chunks.values()) {
+        const x0 = ch.cx * CHUNK_SIZE, z0 = ch.cz * CHUNK_SIZE;
+        if (wx >= x0 - 3 && wx <= x0 + CHUNK_SIZE + 3 && wz >= z0 - 3 && wz <= z0 + CHUNK_SIZE + 3) {
+          scene.remove(ch.terrainMesh); ch.terrainMesh.geometry.dispose();
+          ch.terrainMesh = buildWorldMeshChunk(ch.cx, ch.cz);
+          // Trawa też znika wraz z wykopaną ziemią.
+          if (ch.grassMesh) scene.remove(ch.grassMesh);
+          ch.grassMesh = buildChunkGrass(ch.cx, ch.cz);
+          if (ch.grassMesh) scene.add(ch.grassMesh);
+          dirtyWaterChunks.add(chunkKey(ch.cx, ch.cz)); // nowe pustki mogą napełnić się wodą
+        }
+      }
+    }
+
+    function spawnHitParticles(pos, colorHex) {
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i < 6; i++) {
+        const m = new THREE.Mesh(GEO.shard, mat);
+        m.position.copy(pos).add(new THREE.Vector3(0, 0.3, 0)); scene.add(m);
+        hitParticles.push({ mesh: m, vel: new THREE.Vector3((Math.random()-0.5)*4, 2+Math.random()*3, (Math.random()-0.5)*4), life: 0.45 });
+      }
+    }
+
+    function updateEffects(dt) {
+      for (let i = fallingTrees.length - 1; i >= 0; i--) {
+        const ft = fallingTrees[i];
+        if (!ft.settled) {
+          ft.angVel += 2.8 * dt; ft.angle += ft.angVel * dt;
+          ft.mesh.setRotationFromAxisAngle(ft.axis, ft.angle);
+          ft.node.box.setFromObject(ft.mesh);
+          ft.node.pos.set(ft.mesh.position.x, ft.mesh.position.y, ft.mesh.position.z);
+          if (ft.angle >= Math.PI / 2 - 0.06) {
+            ft.angle = Math.PI / 2 - 0.06;
+            if (ft.angVel > 1.2) ft.angVel = -ft.angVel * 0.25;
+            else { ft.settled = true; SFX.treeFall(); }
+          }
+        } else {
+          ft.timer += dt;
+          if (ft.timer >= 0.4) {
+            scene.remove(ft.mesh); addItem(ft.drop, ft.qty);
+            showToast(`Zebrano: ${ITEMS[ft.drop].name} x${ft.qty}`);
+            fallingTrees.splice(i, 1);
+          }
+        }
+      }
+      for (let i = hitParticles.length - 1; i >= 0; i--) {
+        const p = hitParticles[i];
+        p.life -= dt; p.vel.y -= 12 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt); p.mesh.rotation.x += 6 * dt;
+        if (p.life <= 0) { scene.remove(p.mesh); hitParticles.splice(i, 1); }
+      }
+    }
+
+    // =========================================================================
+    // === 3. GRACZ, WIDOK NARZĘDZIA W RĘCE I STABILNA KOLIZJA ===
+    // =========================================================================
+    const player = {
+      pos: new THREE.Vector3(0, 22, 0), vel: new THREE.Vector3(0, 0, 0),
+      yaw: 0, pitch: 0, radius: 0.36, height: 1.72, eyeHeight: 1.54,
+      onGround: false, inWater: false, underwater: false,
+      hp: 100, hunger: 100, thirst: 100, stamina: 100, oxygen: 100
+    };
+
+    // === POGODA: DESZCZ (tanie linie wokół gracza) ===
+    const RAIN_DROPS = 220;
+    const rainPos = new Float32Array(RAIN_DROPS * 6);
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainMesh = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({
+      color: 0xbfe6ff, transparent: true, opacity: 0.6, depthWrite: false
+    }));
+    rainMesh.frustumCulled = false;
+    rainMesh.visible = false;
+    scene.add(rainMesh);
+    let raining = false, rainTimer = 90 + Math.random() * 120, rainSoundTimer = 0;
+
+    function resetRainDrop(i) {
+      const ang = Math.random() * Math.PI * 2, dist = Math.random() * 11;
+      const x = player.pos.x + Math.cos(ang) * dist;
+      const y = player.pos.y + 7 + Math.random() * 7;
+      const z = player.pos.z + Math.sin(ang) * dist;
+      const k = i * 6;
+      rainPos[k] = x; rainPos[k + 1] = y; rainPos[k + 2] = z;
+      rainPos[k + 3] = x; rainPos[k + 4] = y - 0.5; rainPos[k + 5] = z;
+    }
+    for (let i = 0; i < RAIN_DROPS; i++) resetRainDrop(i);
+
+    function updateWeather(dt) {
+      rainTimer -= dt;
+      if (rainTimer <= 0) {
+        raining = !raining;
+        rainTimer = raining ? 35 + Math.random() * 55 : 120 + Math.random() * 180;
+        showToast(raining ? 'Zaczyna padać deszcz' : 'Deszcz ustał');
+      }
+      rainMesh.visible = raining;
+      if (!raining) return;
+      for (let i = 0; i < RAIN_DROPS; i++) {
+        const k = i * 6;
+        rainPos[k + 1] -= 15 * dt; rainPos[k + 4] -= 15 * dt;
+        if (rainPos[k + 1] < player.pos.y - 1.5 ||
+            Math.abs(rainPos[k] - player.pos.x) > 14 ||
+            Math.abs(rainPos[k + 2] - player.pos.z) > 14) resetRainDrop(i);
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+      rainSoundTimer -= dt;
+      if (rainSoundTimer <= 0 && !player.underwater) {
+        rainSoundTimer = 1.5 + Math.random() * 2;
+        playNoiseBurst(0.22, 2600, 0.035);
+      }
+    }
+
+    function isUnderRoof() {
+      const px = player.pos.x, pz = player.pos.z, py = player.pos.y + player.height;
+      for (const bld of buildings) {
+        const b = bld.box;
+        // Ściana obok gracza to nie dach — musi to być element wyraźnie nad głową.
+        if (b.minY < player.pos.y + 0.6 || b.maxY < py - 0.2) continue;
+        if (px >= b.minX - 0.3 && px <= b.maxX + 0.3 && pz >= b.minZ - 0.3 && pz <= b.maxZ + 0.3) return true;
+      }
+      return false;
+    }
+
+    // Widok 3D narzędzia w prawej ręce gracza
+    const handGroup = new THREE.Group();
+    handGroup.position.set(0.36, -0.32, -0.52);
+    camera.add(handGroup);
+    let handSwing = 0;
+
+    function updateHandViewmodel() {
+      while (handGroup.children.length > 0) handGroup.remove(handGroup.children[0]);
+      const active = getActiveItem();
+      if (!active) return;
+
+      if (active.tool === 'pick' || active.tool === 'axe') {
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.48, 5), MAT.trunk);
+        const headMat = new THREE.MeshPhongMaterial({ color: active.svgColor || '#94a3b8', flatShading: true });
+        const head = active.tool === 'pick'
+          ? new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.05), headMat)
+          : new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.18, 4), headMat);
+        head.position.y = 0.2;
+        if (active.tool === 'axe') head.rotation.z = Math.PI / 2;
+        handGroup.add(handle, head);
+      } else if (inventory[activeHotbar]?.id === 'torch') {
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.42, 5), MAT.trunk);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 5), MAT.fire);
+        flame.position.y = 0.25;
+        handGroup.add(handle, flame);
+      }
+    }
+
+    const keys = {};
+    let isLocked = false, gameRunning = false, activeMenu = 'start';
+    let isMining = false, mineProgress = 0, mineTargetKey = '', cameraShake = 0, stepTimer = 0;
+
+    // Kolizja jest minimalnie „grubsza" niż wizualna powierzchnia (d=0),
+    // żeby cienkie, ostre ściany meshu nie przepuszczały gracza.
+    function isWorldSolid(x, y, z) { return getDensity(x, y, z) > -0.1; }
+
+    // Zasoby (drzewa, głazy, rudy) mają własną kolizję — również od góry.
+    function forEachNearbyNode(px, pz, cb) {
+      for (const ch of chunks.values()) {
+        for (const n of ch.nodes) {
+          if (Math.abs(n.pos.x - px) < 3.5 && Math.abs(n.pos.z - pz) < 3.5) cb(n);
+        }
+      }
+    }
+
+    function getNodeSupportY(px, pz, py) {
+      let best = -999;
+      forEachNearbyNode(px, pz, n => {
+        const dx = px - n.pos.x, dz = pz - n.pos.z;
+        const rr = n.radius * 0.85 + player.radius;
+        if (dx * dx + dz * dz > rr * rr) return;
+        const top = n.box.max.y;
+        if (py >= top - 0.55 && top > best) best = top;
+      });
+      return best;
+    }
+
+    // Wypycha gracza na zewnątrz drzewa/kamienia, jeśli znalazł się w jego wnętrzu (np. spadając obok).
+    function resolveNodePenetration() {
+      const r = player.radius;
+      forEachNearbyNode(player.pos.x, player.pos.z, n => {
+        if (player.pos.y >= n.box.max.y - 0.05 || player.pos.y + player.height <= n.box.min.y + 0.05) return;
+        const dx = player.pos.x - n.pos.x, dz = player.pos.z - n.pos.z;
+        const minDist = n.radius + r;
+        const dist = Math.hypot(dx, dz);
+        if (dist >= minDist) return;
+        if (dist < 0.0001) { player.pos.x += minDist; return; }
+        const push = (minDist - dist) / dist;
+        player.pos.x += dx * push;
+        player.pos.z += dz * push;
+      });
+    }
+
+    // Gęstsze próbkowanie przekroju gracza — cienkie ściany z meshu nie są już pomijane.
+    const BODY_SAMPLES = [
+      [0, 0], [0.85, 0], [-0.85, 0], [0, 0.85], [0, -0.85],
+      [0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6]
+    ];
+    const BODY_HEIGHTS = [0.2, 0.75, 1.35, 1.65];
+
+    function isHeadBlocked(px, py, pz) {
+      const r = player.radius * 0.85;
+      for (const [ox, oz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
+        if (isWorldSolid(px + ox, py, pz + oz)) return true;
+      }
+      return false;
+    }
+
+    function isBodyBlocked(px, py, pz) {
+      const r = player.radius;
+      for (const [ox, oz] of BODY_SAMPLES) {
+        const x = px + ox * r, z = pz + oz * r;
+        for (const h of BODY_HEIGHTS) {
+          if (isWorldSolid(x, py + h, z)) return true;
+        }
+      }
+      let nodeBlocked = false;
+      forEachNearbyNode(px, pz, n => {
+        if (nodeBlocked || py >= n.box.max.y - 0.08 || py + player.height <= n.box.min.y + 0.05) return;
+        const dx = px - n.pos.x, dz = pz - n.pos.z;
+        const rr = n.radius + r;
+        if (dx * dx + dz * dz < rr * rr) nodeBlocked = true;
+      });
+      if (nodeBlocked) return true;
+      for (const bld of buildings) {
+        if (bld.type === 'floor' || bld.type === 'ceiling' || bld.type === 'ramp') continue;
+        if (bld.type === 'door' && bld.open) continue;
+        const b = bld.box;
+        if (py + player.height <= b.minY + 0.1 || py >= b.maxY - 0.1) continue;
+        if (px + r > b.minX && px - r < b.maxX && pz + r > b.minZ && pz - r < b.maxZ) return true;
+      }
+      return false;
+    }
+
+    function getBuildingSupportY(px, pz, py) {
+      let best = -999;
+      for (const bld of buildings) {
+        const b = bld.box;
+        if (px >= b.minX - 0.15 && px <= b.maxX + 0.15 && pz >= b.minZ - 0.15 && pz <= b.maxZ + 0.15) {
+          if (bld.type === 'ramp') {
+            // Kierunek musi zgadzać się z obrotem modelu (mesh.rotation.y = rot*90°).
+            const dx = px - bld.pos.x, dz = pz - bld.pos.z, ang = bld.rot * (Math.PI / 2);
+            const lz = dx * Math.sin(ang) + dz * Math.cos(ang);
+            const rampY = (bld.pos.y - 1.0) + Math.max(0, Math.min(1, (lz + 1.0) / 2.0)) * 2.0;
+            if (py >= rampY - 0.75) best = Math.max(best, rampY);
+          } else if (bld.type === 'floor' || bld.type === 'ceiling') {
+            if (py >= b.maxY - 0.55) best = Math.max(best, b.maxY);
+          }
+        }
+      }
+      return best;
+    }
+
+    function findColumnGroundY(px, py, pz) {
+      let top = py + 0.75, bot = py - 0.55;
+      if (!isWorldSolid(px, bot, pz)) return null;
+      if (isWorldSolid(px, top, pz)) return top;
+      for (let i = 0; i < 10; i++) {
+        const mid = (top + bot) * 0.5;
+        if (isWorldSolid(px, mid, pz)) bot = mid; else top = mid;
+      }
+      return bot;
+    }
+
+    function findExactGroundY(px, py, pz) {
+      // Podparcie szukamy pod całym ciałem, nie tylko w punkcie środka —
+      // dzięki temu nie przechodzi się przez cienkie krawędzie terenu.
+      let best = Math.max(getBuildingSupportY(px, pz, py), getNodeSupportY(px, pz, py));
+      const r = player.radius * 0.72;
+      const offs = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r],
+                    [r * 0.7, r * 0.7], [-r * 0.7, r * 0.7],
+                    [r * 0.7, -r * 0.7], [-r * 0.7, -r * 0.7]];
+      for (const [ox, oz] of offs) {
+        const g = findColumnGroundY(px + ox, py, pz + oz);
+        if (g !== null && g > best) best = g;
+      }
+      return best > -900 ? best : null;
+    }
+
+    // Pionowy ruch z podziałem na małe kroki — zapobiega „przelatywaniu"
+    // przez cienkie stropy i dna przy większych prędkościach.
+    function sweepVertical(totalDy, landTol = null) {
+      const steps = Math.max(1, Math.ceil(Math.abs(totalDy) / 0.15));
+      const dy = totalDy / steps;
+      for (let s = 0; s < steps; s++) {
+        const nextY = player.pos.y + dy;
+        if (dy > 0 && isHeadBlocked(player.pos.x, nextY + player.height, player.pos.z)) {
+          player.vel.y = 0; return true;
+        }
+        player.pos.y = nextY;
+        if (landTol !== null && player.vel.y <= 0) {
+          const gY = findExactGroundY(player.pos.x, player.pos.y, player.pos.z);
+          if (gY !== null && player.pos.y <= gY + landTol) {
+            player.pos.y = gY; player.vel.y = 0; player.onGround = true; return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function updatePlayer(dt) {
+      const eyeY = player.pos.y + player.eyeHeight;
+      // Woda jest teraz częścią świata — działa też w jaskiniach pod poziomem morza.
+      const waterY = getWaterLevelWorld(player.pos.x, player.pos.z);
+      player.inWater = waterY > WATER_EMPTY + 1 && player.pos.y < waterY - 0.2;
+      player.underwater = waterY > WATER_EMPTY + 1 && eyeY < waterY - 0.05 && player.inWater;
+
+      const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+      const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+      const move = new THREE.Vector3();
+
+      if (keys['KeyW']) move.add(forward); if (keys['KeyS']) move.sub(forward);
+      if (keys['KeyD']) move.add(right); if (keys['KeyA']) move.sub(right);
+      if (move.lengthSq() > 0) move.normalize();
+
+      const wantsSprint = (keys['ShiftLeft'] || keys['ShiftRight']) && player.stamina > 5 && !player.inWater;
+      const speed = player.inWater ? 3.4 : (wantsSprint ? 8.0 : 4.8);
+      if (wantsSprint && move.lengthSq() > 0) player.stamina = Math.max(0, player.stamina - 22 * dt);
+      else player.stamina = Math.min(100, player.stamina + 15 * dt);
+
+      if (move.lengthSq() > 0 && (player.onGround || player.inWater)) {
+        stepTimer -= dt * (wantsSprint ? 1.5 : 1.0);
+        if (stepTimer <= 0) { stepTimer = 0.42; SFX.step(player.inWater); }
+      }
+
+      // Ruch poziomy w podkrokach — nawet cienka ściana nie zostaje pominięta.
+      const totalDx = move.x * speed * dt, totalDz = move.z * speed * dt;
+      const hSteps = Math.max(1, Math.ceil(Math.hypot(totalDx, totalDz) / 0.12));
+      const sx = totalDx / hSteps, sz = totalDz / hSteps;
+      for (let s = 0; s < hSteps; s++) {
+        const nx = player.pos.x + sx;
+        if (!isBodyBlocked(nx, player.pos.y, player.pos.z)) player.pos.x = nx;
+        const nz = player.pos.z + sz;
+        if (!isBodyBlocked(player.pos.x, player.pos.y, nz)) player.pos.z = nz;
+      }
+
+      if (player.inWater) {
+        player.vel.y -= 6.5 * dt;
+        if (keys['Space']) player.vel.y = 4.0;
+        player.vel.y = Math.max(-3.5, Math.min(4.2, player.vel.y));
+        player.onGround = false;
+        // Kolizja z dnem (i zbudowanymi elementami) obowiązuje również pod wodą.
+        sweepVertical(player.vel.y * dt, 0.02);
+      } else if (player.onGround) {
+        if (keys['Space']) {
+          player.vel.y = 8.0; player.onGround = false;
+          sweepVertical(player.vel.y * dt, null);
+        } else {
+          const gY = findExactGroundY(player.pos.x, player.pos.y, player.pos.z);
+          if (gY !== null && Math.abs(gY - player.pos.y) <= 0.72) { player.pos.y = gY; player.vel.y = 0; }
+          else player.onGround = false;
+        }
+      } else {
+        player.vel.y -= 22.0 * dt;
+        sweepVertical(player.vel.y * dt, 0);
+      }
+
+      resolveNodePenetration();
+
+      cameraShake = Math.max(0, cameraShake - dt * 4);
+      const shakeY = Math.sin(performance.now() * 0.04) * cameraShake * 0.04;
+      camera.position.set(player.pos.x, player.pos.y + player.eyeHeight + shakeY, player.pos.z);
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+
+      handSwing = Math.max(0, handSwing - dt * 5);
+      handGroup.rotation.x = -Math.sin(handSwing * Math.PI) * 0.85;
+      handGroup.rotation.z = 0.15 + Math.sin(performance.now() * 0.005) * (move.lengthSq() > 0 ? 0.04 : 0.008);
+
+      torchLight.position.copy(camera.position);
+      if (torchOn && countItem('torch') > 0) torchLight.intensity = 1.6 + Math.sin(performance.now() * 0.02) * 0.18;
+      else { torchLight.intensity = 0; torchOn = false; }
+    }
+
+    // =========================================================================
+    // === 4. EKWIPUNEK, PRZEDMIOTY I IKONY SVG ===
+    // =========================================================================
+    const SVG_ICONS = {
+      wood:         `<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2" fill="#8d6e63" stroke="#4e342e" stroke-width="1.5"/><circle cx="6" cy="12" r="2.5" fill="#d7ccc8"/></svg>`,
+      planks:       `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" fill="#a1887f" stroke="#5d4037" stroke-width="1.2"/><rect x="3" y="13" width="18" height="7" fill="#8d6e63" stroke="#5d4037" stroke-width="1.2"/></svg>`,
+      stick:        `<svg viewBox="0 0 24 24"><path d="M5 19L19 5M14 10l3-1" stroke="#a1887f" stroke-width="3" stroke-linecap="round"/></svg>`,
+      stone:        `<svg viewBox="0 0 24 24"><polygon points="6,19 3,11 9,5 17,6 21,13 16,19" fill="#94a3b8" stroke="#475569" stroke-width="1.5"/></svg>`,
+      coal:         `<svg viewBox="0 0 24 24"><polygon points="6,18 4,10 11,5 19,8 20,16 12,20" fill="#27272a" stroke="#52525b" stroke-width="1.5"/></svg>`,
+      copper_ore:   `<svg viewBox="0 0 24 24"><polygon points="6,19 4,11 10,5 18,7 20,15 14,19" fill="#64748b"/><polygon points="10,9 15,8 16,13 11,14" fill="#ea580c"/></svg>`,
+      iron_ore:     `<svg viewBox="0 0 24 24"><polygon points="6,19 4,11 10,5 18,7 20,15 14,19" fill="#64748b"/><polygon points="9,9 15,9 14,15 8,14" fill="#e2e8f0"/></svg>`,
+      gold_ore:     `<svg viewBox="0 0 24 24"><polygon points="6,19 4,11 10,5 18,7 20,15 14,19" fill="#64748b"/><polygon points="9,9 15,8 16,14 10,15" fill="#facc15"/></svg>`,
+      diamond:      `<svg viewBox="0 0 24 24"><polygon points="4,9 8,4 16,4 20,9 12,20" fill="#22d3ee" stroke="#0e7490" stroke-width="1.3"/><polygon points="8,4 12,9 16,4 12,20" fill="#a5f3fc"/></svg>`,
+      ingot:        `<svg viewBox="0 0 24 24"><polygon points="4,16 8,9 18,9 20,16" fill="COLOR" stroke="#1e293b" stroke-width="1.4"/></svg>`,
+      berry:        `<svg viewBox="0 0 24 24"><circle cx="9" cy="14" r="4.5" fill="#be185d"/><circle cx="15" cy="13" r="4.5" fill="#db2777"/><path d="M12 9L14 5M12 9L9 6" stroke="#22c55e" stroke-width="2"/></svg>`,
+      raw_meat:     `<svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="5.5" fill="#dc2626" stroke="#fca5a5" stroke-width="1.5"/><circle cx="9" cy="12" r="1.5" fill="#fff"/></svg>`,
+      cooked_meat:  `<svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="5.5" fill="#92400e" stroke="#f59e0b" stroke-width="1.5"/></svg>`,
+      furnace:      `<svg viewBox="0 0 24 24"><path d="M5 20V10l7-5 7 5v10z" fill="#64748b" stroke="#334155" stroke-width="1.5"/><path d="M9 20v-5a3 3 0 016 0v5z" fill="#f97316"/></svg>`,
+      campfire:     `<svg viewBox="0 0 24 24"><path d="M12 4c3 4 5 7 3 11a4 4 0 01-6 0c-2-4 0-7 3-11z" fill="#f97316"/><path d="M5 19l14-3M5 16l14 3" stroke="#78350f" stroke-width="2.5"/></svg>`,
+      torch:        `<svg viewBox="0 0 24 24"><path d="M9 20l4-10" stroke="#8d6e63" stroke-width="3" stroke-linecap="round"/><path d="M13 4c2.5 2.5 3 5 1 7a2.5 2.5 0 01-3.5-1c-.5-2 1-4 2.5-6z" fill="#fbbf24"/></svg>`,
+      pick:         `<svg viewBox="0 0 24 24"><path d="M5 19L15 9" stroke="#8d6e63" stroke-width="2.5" stroke-linecap="round"/><path d="M7 5c5-1 10 2 12 7l-3 1c-1-3-4-5-8-5z" fill="COLOR"/></svg>`,
+      axe:          `<svg viewBox="0 0 24 24"><path d="M6 19L16 7" stroke="#8d6e63" stroke-width="2.5" stroke-linecap="round"/><path d="M13 4l6 3-2 6-5-3z" fill="COLOR"/></svg>`,
+      build_floor:  `<svg viewBox="0 0 24 24"><polygon points="3,13 12,8 21,13 12,18" fill="#a1887f" stroke="#5d4037" stroke-width="1.4"/></svg>`,
+      build_wall:   `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" fill="#a1887f" stroke="#5d4037" stroke-width="1.5"/><line x1="4" y1="12" x2="20" y2="12" stroke="#5d4037"/></svg>`,
+      build_ceiling:`<svg viewBox="0 0 24 24"><polygon points="3,14 12,5 21,14" fill="#8d6e63" stroke="#4e342e" stroke-width="1.5"/></svg>`,
+      build_ramp:   `<svg viewBox="0 0 24 24"><polygon points="4,18 20,18 20,6" fill="#a1887f" stroke="#5d4037" stroke-width="1.5"/></svg>`,
+      build_door:   `<svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" fill="#6d4c41" stroke="#3e2723" stroke-width="1.5"/><circle cx="15" cy="12" r="1.5" fill="#facc15"/></svg>`,
+      build_window: `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" fill="#94a3b8" stroke="#475569" stroke-width="1.5"/><rect x="8" y="8" width="8" height="8" fill="#38bdf8"/></svg>`,
+      build_pillar: `<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="18" fill="#795548" stroke="#3e2723" stroke-width="1.5"/></svg>`
+    };
+
+    function getItemSVG(id) {
+      const def = ITEMS[id]; if (!def) return '';
+      if (def.svgKey && SVG_ICONS[def.svgKey]) return SVG_ICONS[def.svgKey].replace('COLOR', def.svgColor || '#cbd5e1');
+      return SVG_ICONS[id] || SVG_ICONS.stone;
+    }
+
+    const ITEMS = {
+      wood:          { name: 'Drewno',          stack: 64 },
+      planks:        { name: 'Deski',           stack: 64 },
+      stick:         { name: 'Kij',             stack: 64 },
+      stone:         { name: 'Kamień',          stack: 64 },
+      coal:          { name: 'Węgiel',          stack: 64 },
+      copper_ore:    { name: 'Ruda miedzi',     stack: 64 },
+      iron_ore:      { name: 'Ruda żelaza',     stack: 64 },
+      gold_ore:      { name: 'Ruda złota',      stack: 64 },
+      copper_ingot:  { name: 'Sztabka miedzi',  stack: 64, svgKey: 'ingot', svgColor: '#ea580c' },
+      iron_ingot:    { name: 'Sztabka żelaza',  stack: 64, svgKey: 'ingot', svgColor: '#cbd5e1' },
+      gold_ingot:    { name: 'Sztabka złota',   stack: 64, svgKey: 'ingot', svgColor: '#facc15' },
+      diamond:       { name: 'Diament',         stack: 64 },
+      berry:         { name: 'Jagody',          stack: 32, food: 18, thirst: 8, hp: 4 },
+      raw_meat:      { name: 'Surowe mięso',    stack: 16, food: 15, hp: -5 },
+      cooked_meat:   { name: 'Pieczone mięso',  stack: 16, food: 45, hp: 20 },
+      torch:         { name: 'Pochodnia',       stack: 8 },
+      furnace:       { name: 'Piec',            stack: 1,  placeable: 'furnace' },
+      campfire:      { name: 'Ognisko',         stack: 4,  placeable: 'campfire' },
+      wood_pick:     { name: 'Kilof drewn.',    stack: 1,  tool: 'pick', tier: 1, speed: 1.7, durability: 15,  svgKey: 'pick', svgColor: '#a1887f' },
+      stone_pick:    { name: 'Kilof kam.',      stack: 1,  tool: 'pick', tier: 2, speed: 2.6, durability: 33,  svgKey: 'pick', svgColor: '#94a3b8' },
+      copper_pick:   { name: 'Kilof miedz.',    stack: 1,  tool: 'pick', tier: 3, speed: 3.5, durability: 45,  svgKey: 'pick', svgColor: '#ea580c' },
+      iron_pick:     { name: 'Kilof żelaz.',    stack: 1,  tool: 'pick', tier: 4, speed: 4.8, durability: 63,  svgKey: 'pick', svgColor: '#e2e8f0' },
+      diamond_pick:  { name: 'Kilof diam.',     stack: 1,  tool: 'pick', tier: 5, speed: 6.5, durability: 125, svgKey: 'pick', svgColor: '#22d3ee' },
+      wood_axe:      { name: 'Siekiera drewn.', stack: 1,  tool: 'axe',  tier: 1, speed: 1.9, durability: 15,  svgKey: 'axe',  svgColor: '#a1887f' },
+      stone_axe:     { name: 'Siekiera kam.',   stack: 1,  tool: 'axe',  tier: 2, speed: 2.9, durability: 33,  svgKey: 'axe',  svgColor: '#94a3b8' },
+      copper_axe:    { name: 'Siekiera miedz.', stack: 1,  tool: 'axe',  tier: 3, speed: 3.9, durability: 45,  svgKey: 'axe',  svgColor: '#ea580c' },
+      iron_axe:      { name: 'Siekiera żelaz.', stack: 1,  tool: 'axe',  tier: 4, speed: 4.8, durability: 63,  svgKey: 'axe',  svgColor: '#e2e8f0' },
+      diamond_axe:   { name: 'Siekiera diam.',  stack: 1,  tool: 'axe',  tier: 5, speed: 6.5, durability: 125, svgKey: 'axe',  svgColor: '#22d3ee' },
+      build_floor:   { name: 'Podłoga',         stack: 32, buildId: 'floor' },
+      build_wall:    { name: 'Ściana',          stack: 32, buildId: 'wall' },
+      build_ceiling: { name: 'Sufit',           stack: 32, buildId: 'ceiling' },
+      build_ramp:    { name: 'Rampa',           stack: 32, buildId: 'ramp' },
+      build_door:    { name: 'Drzwi',           stack: 16, buildId: 'door' },
+      build_window:  { name: 'Okno',            stack: 16, buildId: 'window' },
+      build_pillar:  { name: 'Słup',            stack: 32, buildId: 'pillar' }
+    };
+
+    const INV_SIZE = 30;
+    let inventory = new Array(INV_SIZE).fill(null);
+    let activeHotbar = 0;
+
+    function makeSlot(id, count) {
+      const def = ITEMS[id];
+      const slot = { id, count };
+      if (def.durability) slot.dur = def.durability;
+      return slot;
+    }
+
+    function addItem(id, count = 1) {
+      const def = ITEMS[id]; if (!def) return false;
+      for (let i = 0; i < INV_SIZE && count > 0; i++) {
+        if (inventory[i] && inventory[i].id === id && inventory[i].count < def.stack) {
+          if (def.durability && inventory[i].dur === undefined) inventory[i].dur = def.durability;
+          const add = Math.min(count, def.stack - inventory[i].count); inventory[i].count += add; count -= add;
+        }
+      }
+      for (let i = 0; i < INV_SIZE && count > 0; i++) {
+        if (!inventory[i]) { const add = Math.min(count, def.stack); inventory[i] = makeSlot(id, add); count -= add; }
+      }
+      renderHotbar(); if (activeMenu === 'inv') renderInventoryUI(); if (buildMode) updateBuildHUD();
+      return count === 0;
+    }
+
+    // Zmniejsza wytrzymałość aktywnego narzędzia po uderzeniu.
+    function damageActiveItem(amount = 1) {
+      const slot = inventory[activeHotbar]; if (!slot) return false;
+      const def = ITEMS[slot.id]; if (!def || !def.durability) return false;
+      if (slot.dur === undefined) slot.dur = def.durability;
+      slot.dur -= amount;
+      if (slot.dur <= 0) {
+        inventory[activeHotbar] = null;
+        showToast(`${def.name} się zepsuł!`, true);
+      }
+      renderHotbar(); if (activeMenu === 'inv') renderInventoryUI();
+      updateHandViewmodel();
+      return true;
+    }
+
+    function durabilityColor(ratio) {
+      if (ratio > 0.6) return '';
+      return ratio > 0.3 ? 'linear-gradient(90deg,#d97706,#fbbf24)' : 'linear-gradient(90deg,#b91c1c,#ef4444)';
+    }
+
+    function countItem(id) {
+      let total = 0; for (const s of inventory) if (s && s.id === id) total += s.count; return total;
+    }
+
+    function removeItem(id, count) {
+      if (countItem(id) < count) return false;
+      for (let i = 0; i < INV_SIZE && count > 0; i++) {
+        if (inventory[i] && inventory[i].id === id) {
+          const take = Math.min(count, inventory[i].count); inventory[i].count -= take; count -= take;
+          if (inventory[i].count <= 0) inventory[i] = null;
+        }
+      }
+      renderHotbar(); if (activeMenu === 'inv') renderInventoryUI(); if (buildMode) updateBuildHUD();
+      return true;
+    }
+
+    function getActiveItem() { return inventory[activeHotbar] ? ITEMS[inventory[activeHotbar].id] : null; }
+
+    function useActiveItem() {
+      const slot = inventory[activeHotbar]; if (!slot) return;
+      const def = ITEMS[slot.id];
+      if (def.food) {
+        player.hunger = Math.min(100, player.hunger + def.food);
+        if (def.thirst) player.thirst = Math.min(100, player.thirst + def.thirst);
+        if (def.hp) player.hp = Math.max(1, Math.min(100, player.hp + def.hp));
+        slot.count--; if (slot.count <= 0) inventory[activeHotbar] = null;
+        SFX.eat(); renderHotbar(); showToast(`Zjedzono: ${def.name}`);
+      }
+    }
+
+    // =========================================================================
+    // === 5. CRAFTING, OGNISKO I PIEC ===
+    // =========================================================================
+    const RECIPES = [
+      { tab: 'tools', out: 'planks',       qty: 4, req: { wood: 1 } },
+      { tab: 'tools', out: 'stick',        qty: 4, req: { planks: 2 } },
+      { tab: 'tools', out: 'torch',        qty: 2, req: { stick: 1, coal: 1 } },
+      { tab: 'tools', out: 'campfire',     qty: 1, req: { wood: 3, stone: 4 } },
+      { tab: 'tools', out: 'wood_pick',    qty: 1, req: { wood: 2, stick: 2 } },
+      { tab: 'tools', out: 'wood_axe',     qty: 1, req: { wood: 2, stick: 2 } },
+      { tab: 'tools', out: 'stone_pick',   qty: 1, req: { stone: 3, stick: 2 } },
+      { tab: 'tools', out: 'stone_axe',    qty: 1, req: { stone: 3, stick: 2 } },
+      { tab: 'tools', out: 'copper_pick',  qty: 1, req: { copper_ingot: 3, stick: 2 } },
+      { tab: 'tools', out: 'copper_axe',   qty: 1, req: { copper_ingot: 3, stick: 2 } },
+      { tab: 'tools', out: 'iron_pick',    qty: 1, req: { iron_ingot: 3, stick: 2 } },
+      { tab: 'tools', out: 'iron_axe',     qty: 1, req: { iron_ingot: 3, stick: 2 } },
+      { tab: 'tools', out: 'diamond_pick', qty: 1, req: { diamond: 3, stick: 2 } },
+      { tab: 'tools', out: 'diamond_axe',  qty: 1, req: { diamond: 3, stick: 2 } },
+      { tab: 'tools', out: 'furnace',      qty: 1, req: { stone: 8 } },
+      { tab: 'build', out: 'build_floor',  qty: 1, req: { wood: 3 } },
+      { tab: 'build', out: 'build_wall',   qty: 1, req: { wood: 3, stone: 1 } },
+      { tab: 'build', out: 'build_ceiling',qty: 1, req: { planks: 4 } },
+      { tab: 'build', out: 'build_ramp',   qty: 1, req: { wood: 4 } },
+      { tab: 'build', out: 'build_door',   qty: 1, req: { planks: 4, iron_ingot: 1 } },
+      { tab: 'build', out: 'build_window', qty: 1, req: { planks: 3, stone: 2 } },
+      { tab: 'build', out: 'build_pillar', qty: 1, req: { wood: 2, stone: 1 } },
+      { tab: 'smelt', out: 'copper_ingot', qty: 1, req: { copper_ore: 1 }, fuel: true, station: 'furnace' },
+      { tab: 'smelt', out: 'iron_ingot',   qty: 1, req: { iron_ore: 1 },   fuel: true, station: 'furnace' },
+      { tab: 'smelt', out: 'gold_ingot',   qty: 1, req: { gold_ore: 1 },   fuel: true, station: 'furnace' },
+      { tab: 'smelt', out: 'cooked_meat',  qty: 1, req: { raw_meat: 1 },   fuel: true, station: 'any' }
+    ];
+
+    let activeCraftTab = 'tools';
+    function canCraft(recipe) {
+      for (const [id, qty] of Object.entries(recipe.req)) if (countItem(id) < qty) return false;
+      if (recipe.fuel && countItem('coal') < 1 && countItem('wood') < 1) return false;
+      return true;
+    }
+
+    function doCraft(recipe) {
+      if (!canCraft(recipe)) return;
+      if (recipe.tab === 'smelt') {
+        const nearFurnace = buildings.some(b => b.type === 'furnace' && b.pos.distanceTo(player.pos) < 6);
+        const nearFire = buildings.some(b => b.type === 'campfire' && b.pos.distanceTo(player.pos) < 6);
+        if (recipe.station === 'furnace' && !nearFurnace) { showToast('Podejdź do postawionego pieca!', true); return; }
+        if (recipe.station === 'any' && !nearFurnace && !nearFire) { showToast('Podejdź do ogniska lub pieca!', true); return; }
+      }
+      for (const [id, qty] of Object.entries(recipe.req)) removeItem(id, qty);
+      if (recipe.fuel) { if (countItem('coal') >= 1) removeItem('coal', 1); else removeItem('wood', 1); }
+      addItem(recipe.out, recipe.qty); SFX.craft(); renderCraftingUI();
+      showToast(`Wytworzono: ${ITEMS[recipe.out].name} x${recipe.qty}`);
+    }
+
+    // =========================================================================
+    // === 6. SYSTEM BUDOWANIA (Z TEKSTURAMI DREWNA I KAMIENIA) ===
+    // =========================================================================
+    const BUILD_GRID = 2;
+    const BUILD_PIECES = [
+      { id: 'floor',   itemId: 'build_floor',   name: 'Podłoga / Fundament', refund: { wood: 3 },                  size: [2, 0.25, 2],     yOff: 0.125, color: 0x8d6e63, tex: 'wood' },
+      { id: 'wall',    itemId: 'build_wall',    name: 'Ściana',              refund: { wood: 3, stone: 1 },        size: [2, 2.4, 0.2],    yOff: 1.2,   color: 0xa1887f, tex: 'wood' },
+      { id: 'ceiling', itemId: 'build_ceiling', name: 'Sufit / Dach',        refund: { planks: 4 },                size: [2, 0.2, 2],      yOff: 2.4,   color: 0x6d4c41, tex: 'wood' },
+      { id: 'ramp',    itemId: 'build_ramp',    name: 'Rampa / Schody',      refund: { wood: 4 },                  size: [2, 2.0, 2],      yOff: 1.0,   color: 0x9c7a54, tex: 'wood', isRamp: true },
+      { id: 'door',    itemId: 'build_door',    name: 'Drzwi (otwierane F)', refund: { planks: 4, iron_ingot: 1 }, size: [1.6, 2.2, 0.16], yOff: 1.1,   color: 0x5d4037, tex: 'wood' },
+      { id: 'window',  itemId: 'build_window',  name: 'Futryna / Okno',      refund: { planks: 3, stone: 2 },      size: [2, 2.4, 0.2],    yOff: 1.2,   color: 0x8d7b68, tex: 'wood' },
+      { id: 'pillar',  itemId: 'build_pillar',  name: 'Słup nośny',          refund: { wood: 2, stone: 1 },        size: [0.35, 2.4, 0.35],yOff: 1.2,   color: 0x4e342e, tex: 'wood' }
+    ];
+
+    let buildMode = false, buildIdx = 0, buildRot = 0;
+    const buildings = [];
+    const placedHistory = []; // do cofania ostatniego postawienia [Z]
+    let ghostMesh = null;
+    const ghostMatValid = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.55 });
+    const ghostMatInvalid = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.55 });
+
+    function createBuildingMesh(piece, material) {
+      if (piece.id === 'window') {
+        const grp = new THREE.Group();
+        const bot = new THREE.Mesh(new THREE.BoxGeometry(2, 0.75, 0.2), material); bot.position.y = -0.825;
+        const top = new THREE.Mesh(new THREE.BoxGeometry(2, 0.55, 0.2), material); top.position.y = 0.925;
+        const left = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.1, 0.2), material); left.position.x = -0.775;
+        const right = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.1, 0.2), material); right.position.x = 0.775;
+        grp.add(bot, top, left, right); return grp;
+      }
+      if (piece.id === 'furnace') {
+        const grp = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.9, 7), material);
+        const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.7, 6), material);
+        chimney.position.y = 0.65; grp.add(base, chimney); return grp;
+      }
+      if (piece.id === 'campfire') {
+        const grp = new THREE.Group();
+        for (let i = 0; i < 6; i++) {
+          const st = new THREE.Mesh(GEO.smallRock, MAT.stone);
+          const a = i * Math.PI / 3; st.position.set(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45);
+          st.scale.setScalar(0.55); grp.add(st);
+        }
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65, 5), MAT.fire); flame.position.y = 0.32;
+        const light = new THREE.PointLight(0xff7b00, 1.4, 14, 1.5); light.position.y = 0.6;
+        grp.add(flame, light); return grp;
+      }
+      if (piece.id === 'door') {
+        // Drzwi mają zawias przy krawędzi — otwierają się obrotem skrzydła,
+        // a nie obrotem całego elementu o 90°.
+        const width = piece.size[0] - 0.12;
+        const pivot = new THREE.Group();
+        pivot.position.x = -piece.size[0] / 2 + 0.06;
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(width, piece.size[1], piece.size[2]), material);
+        slab.position.x = width / 2;
+        pivot.add(slab);
+        const grp = new THREE.Group();
+        grp.add(pivot);
+        grp.userData.doorPivot = pivot;
+        return grp;
+      }
+      if (piece.isRamp) {
+        const geo = new THREE.BoxGeometry(piece.size[0], 0.22, 2.82); geo.rotateX(-Math.PI / 4);
+        return new THREE.Mesh(geo, material);
+      }
+      return new THREE.Mesh(new THREE.BoxGeometry(piece.size[0], piece.size[1], piece.size[2]), material);
+    }
+
+    function updateGhostMesh() {
+      if (ghostMesh) { scene.remove(ghostMesh); ghostMesh = null; }
+      if (!buildMode) { updateBuildHUD(); return; }
+      buildIdx = Math.max(0, Math.min(BUILD_PIECES.length - 1, buildIdx));
+      ghostMesh = createBuildingMesh(BUILD_PIECES[buildIdx], ghostMatValid);
+      scene.add(ghostMesh); updateBuildHUD();
+    }
+
+    function computeBuildBox(pos, piece, rot) {
+      const rot90 = rot % 2 === 1;
+      const sx = rot90 ? piece.size[2] : piece.size[0], sz = rot90 ? piece.size[0] : piece.size[2], sy = piece.size[1];
+      return { minX: pos.x - sx / 2, maxX: pos.x + sx / 2, minY: pos.y - sy / 2, maxY: pos.y + sy / 2, minZ: pos.z - sz / 2, maxZ: pos.z + sz / 2 };
+    }
+
+    // Nie wolno wbudować elementu w skałę ani w inny element.
+    function isBuildBoxClear(box) {
+      const pts = [
+        [(box.minX + box.maxX) / 2, (box.minZ + box.maxZ) / 2],
+        [box.minX + 0.1, box.minZ + 0.1], [box.maxX - 0.1, box.minZ + 0.1],
+        [box.minX + 0.1, box.maxZ - 0.1], [box.maxX - 0.1, box.maxZ - 0.1]
+      ];
+      for (const [x, z] of pts) {
+        // Tylko wyraźne wbicie w skałę blokuje — drobne nierówności terenu są OK.
+        if (getDensity(x, box.minY + 0.18, z) > 0.35) return false;
+        if (getDensity(x, box.maxY - 0.18, z) > 0.35) return false;
+      }
+      for (const bld of buildings) {
+        const o = bld.box, eps = 0.06;
+        if (box.minX < o.maxX - eps && box.maxX > o.minX + eps &&
+            box.minY < o.maxY - eps && box.maxY > o.minY + eps &&
+            box.minZ < o.maxZ - eps && box.maxZ > o.minZ + eps) return false;
+      }
+      // Nie wolno przycisnąć sobie ścianą ciała (podłoga pod stopami jest OK).
+      const p = player;
+      if (box.maxY > p.pos.y + 0.4 && box.minY < p.pos.y + p.height - 0.2 &&
+          box.minX < p.pos.x + p.radius && box.maxX > p.pos.x - p.radius &&
+          box.minZ < p.pos.z + p.radius && box.maxZ > p.pos.z - p.radius) return false;
+      return true;
+    }
+
+    function checkStability(pos, box) {
+      // Grunt pod dowolnym punktem podstawy — nie tylko pod środkiem.
+      for (const [x, z] of [[pos.x, pos.z], [box.minX + 0.1, box.minZ + 0.1],
+                           [box.maxX - 0.1, box.minZ + 0.1], [box.minX + 0.1, box.maxZ - 0.1],
+                           [box.maxX - 0.1, box.maxZ - 0.1]]) {
+        if (getDensity(x, box.minY - 0.35, z) > 0) return true;
+      }
+      for (const bld of buildings) {
+        const o = bld.box, gap = 0.3;
+        if (box.minX <= o.maxX + gap && box.maxX >= o.minX - gap && box.minY <= o.maxY + gap && box.maxY >= o.minY - gap && box.minZ <= o.maxZ + gap && box.maxZ >= o.minZ - gap) return true;
+      }
+      return false;
+    }
+
+    function getGhostPlacement() {
+      const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(0, 0), camera); ray.far = 9;
+      const targets = [];
+      for (const ch of chunks.values()) targets.push(ch.terrainMesh);
+      for (const bld of buildings) targets.push(bld.mesh);
+      const hits = ray.intersectObjects(targets, true);
+      const targetPt = hits.length > 0 ? hits[0].point.clone() : ray.ray.origin.clone().addScaledVector(ray.ray.direction, 5);
+
+      const piece = BUILD_PIECES[Math.max(0, Math.min(BUILD_PIECES.length - 1, buildIdx))];
+      let gx = Math.round(targetPt.x / BUILD_GRID) * BUILD_GRID;
+      let gz = Math.round(targetPt.z / BUILD_GRID) * BUILD_GRID;
+      let gy = targetPt.y + piece.yOff;
+
+      if (piece.id === 'wall' || piece.id === 'window' || piece.id === 'door') {
+        if (buildRot % 2 === 0) gz = Math.round(targetPt.z / BUILD_GRID) * BUILD_GRID + BUILD_GRID * 0.5;
+        else gx = Math.round(targetPt.x / BUILD_GRID) * BUILD_GRID + BUILD_GRID * 0.5;
+      }
+      // Wchodź na wyższy poziom tylko wtedy, gdy celownik faktycznie trafia
+      // w górną powierzchnię elementu — nie dlatego, że stoi obok.
+      const hitBld = hits.length > 0 ? (hits[0].object.userData.building || null) : null;
+      if (hitBld && targetPt.y > hitBld.box.maxY - 0.3) {
+        gy = hitBld.box.maxY + piece.size[1] / 2;
+      }
+      const pos = new THREE.Vector3(gx, gy, gz);
+      const box = computeBuildBox(pos, piece, buildRot);
+      const hasCrafted = countItem(piece.itemId) >= 1;
+      const clear = isBuildBoxClear(box);
+      const stable = checkStability(pos, box);
+      const dup = buildings.some(b => b.pos.distanceTo(pos) < 0.35 && b.type === piece.id);
+      const valid = hasCrafted && clear && stable && !dup;
+      let reason = 'Można postawić';
+      if (!hasCrafted) reason = 'Brak elementu w ekwipunku';
+      else if (!clear) reason = 'Miejsce zajęte lub wewnątrz skały';
+      else if (!stable) reason = 'Brak podparcia pod elementem';
+      else if (dup) reason = 'Tu już stoi taki element';
+      return { pos, box, valid, hasCrafted, reason, piece };
+    }
+
+    function setDoorOpenState(mesh, open) {
+      const pivot = mesh && mesh.userData && mesh.userData.doorPivot;
+      if (pivot) pivot.rotation.y = open ? -Math.PI * 0.62 : 0;
+    }
+
+    function placeBuildingPiece(typeId, pos, rot, open = false, free = false) {
+      let piece;
+      if (typeId === 'furnace') piece = { id: 'furnace', size: [1.2, 1.4, 1.2], color: 0x4b5563, tex: 'stone' };
+      else if (typeId === 'campfire') piece = { id: 'campfire', size: [1.0, 0.6, 1.0], color: 0x5c4033, tex: 'wood' };
+      else piece = BUILD_PIECES.find(p => p.id === typeId);
+      if (!piece) return;
+      if (!free) { if (countItem(piece.itemId) < 1) return; removeItem(piece.itemId, 1); }
+
+      const mat = new THREE.MeshLambertMaterial({ map: TEX[piece.tex || 'wood'], color: 0xffffff, flatShading: true });
+      const mesh = createBuildingMesh(piece, mat);
+      mesh.position.copy(pos);
+      mesh.rotation.y = rot * (Math.PI / 2);
+      setDoorOpenState(mesh, open);
+      scene.add(mesh);
+
+      const bld = { type: piece.id, pos: pos.clone(), rot, open, mesh, box: computeBuildBox(pos, piece, rot) };
+      mesh.traverse(c => { if (c.isMesh) c.userData.building = bld; });
+      mesh.userData.building = bld;
+      buildings.push(bld);
+      if (!free) { placedHistory.push(bld); SFX.build(); }
+    }
+
+    function removeBuildingPiece(bld, fullRefund = false) {
+      const idx = buildings.indexOf(bld); if (idx === -1) return;
+      scene.remove(bld.mesh); buildings.splice(idx, 1);
+      const hIdx = placedHistory.indexOf(bld); if (hIdx !== -1) placedHistory.splice(hIdx, 1);
+      if (bld.type === 'furnace' || bld.type === 'campfire') addItem(bld.type, 1);
+      else {
+        const piece = BUILD_PIECES.find(p => p.id === bld.type);
+        if (piece) {
+          for (const [id, qty] of Object.entries(piece.refund)) {
+            addItem(id, fullRefund ? qty : Math.max(1, Math.floor(qty * 0.5)));
+          }
+        }
+      }
+      SFX.build();
+      showToast(fullRefund ? 'Cofnięto budowę (pełny zwrot)' : 'Rozebrano element (zwrócono część surowców)');
+    }
+
+    function undoLastBuild() {
+      const bld = placedHistory[placedHistory.length - 1];
+      if (!bld) { showToast('Nie ma czego cofnąć', true); return; }
+      if (bld.pos.distanceTo(player.pos) > 8) { showToast('Zbyt daleko, aby cofnąć budowę', true); return; }
+      removeBuildingPiece(bld, true);
+    }
+
+    // =========================================================================
+    // === 7. SURVIVAL I ULEPSZONE ZWIERZĘTA (JELEŃ, DZIK, LIS) ===
+    // =========================================================================
+    const animals = [];
+    const animalMatBoar = new THREE.MeshLambertMaterial({ color: 0x5c4033, flatShading: true });
+    const animalMatDeer = new THREE.MeshLambertMaterial({ color: 0xb07d4f, flatShading: true });
+    const animalMatFox  = new THREE.MeshLambertMaterial({ color: 0xea580c, flatShading: true });
+    const animalMatBelly = new THREE.MeshLambertMaterial({ color: 0xe2d4c0, flatShading: true });
+    const antlerMat = new THREE.MeshLambertMaterial({ color: 0xe5d3b3, flatShading: true });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+
+    function createAnimalMesh(kind) { // 'deer' | 'boar' | 'fox'
+      const grp = new THREE.Group();
+      const mat = kind === 'deer' ? animalMatDeer : (kind === 'fox' ? animalMatFox : animalMatBoar);
+      const scale = kind === 'fox' ? 0.65 : 1.0;
+
+      const body = new THREE.Mesh(new THREE.DodecahedronGeometry(kind === 'deer' ? 0.45 : 0.42, 0), mat);
+      body.scale.set(0.85, 0.82, 1.65); body.position.y = kind === 'deer' ? 0.92 : 0.62; grp.add(body);
+
+      const legGeo = new THREE.CylinderGeometry(0.07, 0.05, kind === 'deer' ? 0.72 : 0.42, 5);
+      const legY = kind === 'deer' ? 0.36 : 0.21;
+      const legs = [];
+      for (const [lx, ly, lz] of [[-0.2, legY, 0.42], [0.2, legY, 0.42], [-0.2, legY, -0.42], [0.2, legY, -0.42]]) {
+        const leg = new THREE.Mesh(legGeo, mat); leg.position.set(lx, ly, lz); grp.add(leg); legs.push(leg);
+      }
+
+      if (kind === 'deer' || kind === 'fox') {
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.19, 0.5, 5), mat);
+        neck.position.set(0, kind === 'deer' ? 1.28 : 0.85, 0.55); neck.rotation.x = 0.45;
+        const head = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.5, 5), mat);
+        head.rotation.x = Math.PI / 2.1; head.position.set(0, kind === 'deer' ? 1.5 : 1.0, 0.82);
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(kind === 'fox' ? 0.14 : 0.09, kind === 'fox' ? 0.55 : 0.22, 5), kind === 'fox' ? animalMatFox : animalMatBelly);
+        tail.position.set(0, kind === 'deer' ? 1.0 : 0.65, -0.78); tail.rotation.x = -0.7;
+        grp.add(neck, head, tail);
+
+        for (const s of [-1, 1]) {
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 4), mat);
+          ear.position.set(s * 0.12, kind === 'deer' ? 1.65 : 1.16, 0.72); grp.add(ear);
+          const eye = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.04), eyeMat);
+          eye.position.set(s * 0.11, kind === 'deer' ? 1.54 : 1.04, 0.88); grp.add(eye);
+          if (kind === 'deer') {
+            const antMain = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.45, 4), antlerMat);
+            antMain.position.set(s * 0.14, 1.82, 0.72); antMain.rotation.z = s * -0.35; grp.add(antMain);
+          }
+        }
+      } else {
+        const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), mat); head.position.set(0, 0.65, 0.68);
+        const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.24, 5), animalMatBelly);
+        snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.60, 0.94); grp.add(head, snout);
+        for (const s of [-1, 1]) {
+          const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.18, 4), antlerMat);
+          tusk.position.set(s * 0.12, 0.62, 0.96); tusk.rotation.z = s * -0.4; tusk.rotation.x = -0.3; grp.add(tusk);
+          const eye = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.04), eyeMat);
+          eye.position.set(s * 0.14, 0.72, 0.84); grp.add(eye);
+        }
+      }
+      grp.scale.setScalar(scale); grp.userData.legs = legs; return grp;
+    }
+
+    function spawnAnimalsAroundPlayer() {
+      if (animals.length >= 10) return;
+      const angle = Math.random() * Math.PI * 2, dist = 16 + Math.random() * 24;
+      const ax = player.pos.x + Math.cos(angle) * dist, az = player.pos.z + Math.sin(angle) * dist;
+      const h = getTerrainHeight(ax, az);
+      if (h < SEA_LEVEL + 1.2 || h > 22 || getDensity(ax, h - 0.5, az) < 0) return;
+
+      const r = Math.random();
+      const kind = r < 0.38 ? 'deer' : (r < 0.72 ? 'boar' : 'fox');
+      const mesh = createAnimalMesh(kind);
+      mesh.position.set(ax, h, az); scene.add(mesh);
+      const animal = { mesh, legs: mesh.userData.legs, hp: kind === 'boar' ? 40 : 28, dir: Math.random() * Math.PI * 2, timer: 2 + Math.random() * 4, fleeTimer: 0, walkPhase: Math.random() * 6 };
+      mesh.traverse(c => { if (c.isMesh) c.userData.animal = animal; });
+      animals.push(animal);
+    }
+
+    function updateAnimals(dt) {
+      if (Math.random() < 0.02) spawnAnimalsAroundPlayer();
+      for (let i = animals.length - 1; i >= 0; i--) {
+        const a = animals[i];
+        if (a.mesh.position.distanceTo(player.pos) > 70) { scene.remove(a.mesh); animals.splice(i, 1); continue; }
+        a.timer -= dt; if (a.fleeTimer > 0) a.fleeTimer -= dt;
+        if (a.timer <= 0) { a.dir += (Math.random() - 0.5) * 2.4; a.timer = 2 + Math.random() * 3; }
+
+        const spd = a.fleeTimer > 0 ? 5.2 : 1.5;
+        const nx = a.mesh.position.x + Math.sin(a.dir) * spd * dt;
+        const nz = a.mesh.position.z + Math.cos(a.dir) * spd * dt;
+        const nh = getTerrainHeight(nx, nz);
+        if (nh > SEA_LEVEL + 0.5 && getDensity(nx, nh - 0.5, nz) > 0) {
+          a.mesh.position.set(nx, nh, nz); a.mesh.rotation.y = a.dir;
+          a.walkPhase += spd * dt * 4.5;
+          const swing = Math.sin(a.walkPhase) * 0.45;
+          a.legs[0].rotation.x = swing; a.legs[1].rotation.x = -swing;
+          a.legs[2].rotation.x = -swing; a.legs[3].rotation.x = swing;
+        } else a.dir += Math.PI;
+      }
+    }
+
+    function updateSurvival(dt) {
+      player.hunger = Math.max(0, player.hunger - 0.50 * dt);
+      player.thirst = Math.max(0, player.thirst - 0.68 * dt);
+      // Deszcz gasi pragnienie, o ile nie stoi się pod dachem ani w wodzie.
+      if (raining && !player.underwater && !player.inWater && !isUnderRoof()) {
+        player.thirst = Math.min(100, player.thirst + 2.6 * dt);
+      }
+      if (player.underwater) {
+        player.oxygen = Math.max(0, player.oxygen - 14 * dt);
+        if (player.oxygen <= 0) player.hp -= 10 * dt;
+      } else player.oxygen = Math.min(100, player.oxygen + 25 * dt);
+
+      const nearCampfire = buildings.some(b => b.type === 'campfire' && b.pos.distanceTo(player.pos) < 5);
+      if (nearCampfire && player.hp < 100) player.hp = Math.min(100, player.hp + 3.5 * dt);
+      if (player.hunger <= 0 || player.thirst <= 0) player.hp -= 3.5 * dt;
+      else if (player.hunger > 75 && player.thirst > 75 && player.hp < 100) player.hp = Math.min(100, player.hp + 1.8 * dt);
+
+      if (player.hp <= 0) {
+        player.hp = 100; player.hunger = 80; player.thirst = 80; player.oxygen = 100;
+        player.pos.set(0, getTerrainHeight(0, 0) + 2, 0);
+        showToast('Zginąłeś! Odrodzono na starcie.', true);
+      }
+    }
+
+    // =========================================================================
+    // === 8. INTERFEJS (UI / HUD) I ZAPIS ===
+    // =========================================================================
+    const elHotbar = document.getElementById('hotbar');
+    const elInvGrid = document.getElementById('inv-grid');
+    const elCraftList = document.getElementById('craft-list');
+    let memorySave = null;
+
+    function showToast(msg, warn = false) {
+      const t = document.getElementById('toast'); t.textContent = msg;
+      t.style.background = warn ? 'rgba(185, 28, 28, 0.94)' : 'rgba(45, 106, 79, 0.95)';
+      t.style.display = 'block'; clearTimeout(t._timer);
+      t._timer = setTimeout(() => { t.style.display = 'none'; }, 2400);
+    }
+
+    function renderHotbar() {
+      elHotbar.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const s = inventory[i], div = document.createElement('div');
+        div.className = 'slot' + (i === activeHotbar ? ' active' : '');
+        div.innerHTML = `<span class="key-num">${i + 1}</span>`;
+        if (s) {
+          const def = ITEMS[s.id];
+          div.innerHTML += `<div class="item-svg">${getItemSVG(s.id)}</div><span class="item-name">${def.name}</span>`;
+          if (s.count > 1) div.innerHTML += `<span class="count">${s.count}</span>`;
+          if (def.durability) {
+            const dur = s.dur ?? def.durability;
+            div.innerHTML += `<div class="dur-bg"><div class="dur-fill" style="width:${Math.max(0, dur / def.durability * 100)}%;background:${durabilityColor(dur / def.durability)}"></div></div>`;
+            div.title = `${def.name} — wytrzymałość: ${dur}/${def.durability}`;
+          }
+        }
+        elHotbar.appendChild(div);
+      }
+      updateHandViewmodel();
+    }
+
+    function renderInventoryUI() {
+      elInvGrid.innerHTML = '';
+      for (let i = 0; i < INV_SIZE; i++) {
+        const s = inventory[i], div = document.createElement('div');
+        div.className = 'slot' + (i === activeHotbar ? ' active' : '');
+        if (i < 9) div.innerHTML += `<span class="key-num">${i + 1}</span>`;
+        if (s) {
+          const def = ITEMS[s.id];
+          div.innerHTML += `<div class="item-svg">${getItemSVG(s.id)}</div><span class="item-name">${def.name}</span>`;
+          if (s.count > 1) div.innerHTML += `<span class="count">${s.count}</span>`;
+          if (def.durability) {
+            const dur = s.dur ?? def.durability;
+            div.innerHTML += `<div class="dur-bg"><div class="dur-fill" style="width:${Math.max(0, dur / def.durability * 100)}%;background:${durabilityColor(dur / def.durability)}"></div></div>`;
+            div.title = `${def.name} — wytrzymałość: ${dur}/${def.durability}`;
+          }
+        }
+        div.onclick = () => {
+          const tmp = inventory[activeHotbar]; inventory[activeHotbar] = inventory[i]; inventory[i] = tmp;
+          renderInventoryUI(); renderHotbar();
+        };
+        elInvGrid.appendChild(div);
+      }
+    }
+
+    function renderCraftingUI() {
+      elCraftList.innerHTML = '';
+      for (const r of RECIPES.filter(x => x.tab === activeCraftTab)) {
+        const outDef = ITEMS[r.out], ok = canCraft(r);
+        const reqTxt = Object.entries(r.req).map(([id, q]) => `${ITEMS[id].name} (${countItem(id)}/${q})`).join(', ') + (r.fuel ? ' + Paliwo (węgiel/drewno)' : '');
+        const row = document.createElement('div');
+        row.className = 'craft-item';
+        row.innerHTML = `
+          <div class="craft-left">
+            <div class="craft-svg">${getItemSVG(r.out)}</div>
+            <div class="craft-info"><strong>${outDef.name} x${r.qty}</strong><div class="craft-reqs">${reqTxt}</div></div>
+          </div>
+          <button class="btn ${ok ? 'btn-primary' : 'btn-secondary'}" ${ok ? '' : 'disabled'}>Wytwórz</button>
+        `;
+        row.querySelector('button').onclick = () => doCraft(r);
+        elCraftList.appendChild(row);
+      }
+    }
+
+    function updateBuildHUD() {
+      const hud = document.getElementById('build-hud');
+      hud.style.display = buildMode ? 'block' : 'none';
+      if (!buildMode) return;
+      const piece = BUILD_PIECES[Math.max(0, Math.min(BUILD_PIECES.length - 1, buildIdx))];
+      document.getElementById('build-name').textContent = piece.name;
+      document.getElementById('build-count').textContent = countItem(piece.itemId);
+      document.getElementById('build-rot').textContent = `${buildRot * 90}°`;
+      const reasonEl = document.getElementById('build-reason');
+      if (!ghostMesh) {
+        reasonEl.textContent = 'Wybierz element: [Q] / Rolka';
+        reasonEl.style.color = '#a89f91';
+      }
+    }
+
+    function setMenu(menu) {
+      activeMenu = menu;
+      document.getElementById('start-menu').style.display = menu === 'start' ? 'flex' : 'none';
+      document.getElementById('inv-menu').style.display = menu === 'inv' ? 'flex' : 'none';
+      document.getElementById('pause-menu').style.display = menu === 'pause' ? 'flex' : 'none';
+      if (menu !== null && document.pointerLockElement) document.exitPointerLock();
+      if (menu === 'inv') { renderInventoryUI(); renderCraftingUI(); }
+    }
+
+    function exportSaveObject() {
+      return {
+        seed: worldSeed, timeOfDay,
+        player: { pos: [player.pos.x, player.pos.y, player.pos.z], yaw: player.yaw, pitch: player.pitch, hp: player.hp, hunger: player.hunger, thirst: player.thirst, stamina: player.stamina },
+        inventory, activeHotbar, removedNodes: Array.from(removedNodes), terrainEdits,
+        water: Array.from(waterState.entries()).map(([k, f]) => [k, Array.from(f)]),
+        waterSources: Array.from(waterSources.entries()).map(([k, s]) => [k, Array.from(s)]),
+        buildings: buildings.map(b => ({ type: b.type, pos: [b.pos.x, b.pos.y, b.pos.z], rot: b.rot, open: !!b.open }))
+      };
+    }
+
+    function clearWorldObjects() {
+      for (const ch of chunks.values()) {
+        scene.remove(ch.terrainMesh); ch.terrainMesh.geometry.dispose();
+        if (ch.grassMesh) scene.remove(ch.grassMesh);
+        if (ch.waterMesh) { scene.remove(ch.waterMesh); ch.waterMesh.geometry.dispose(); }
+        for (const n of ch.nodes) scene.remove(n.mesh);
+      }
+      chunks.clear();
+      treeCells.clear();
+      waterState.clear(); waterSources.clear(); dirtyWaterChunks.clear(); waterStepTimer = 0;
+      for (const ft of fallingTrees) scene.remove(ft.mesh); fallingTrees.length = 0;
+      for (const b of buildings) scene.remove(b.mesh); buildings.length = 0;
+      placedHistory.length = 0;
+    }
+
+    function loadSaveObject(data) {
+      initAudio(); worldSeed = data.seed || 'dzika-2026'; noiseGen = new SeededNoise(worldSeed);
+      timeOfDay = data.timeOfDay ?? 0.28;
+      clearWorldObjects(); removedNodes.clear();
+      if (Array.isArray(data.removedNodes)) data.removedNodes.forEach(k => removedNodes.add(k));
+      terrainEdits.length = 0;
+      if (Array.isArray(data.terrainEdits)) data.terrainEdits.forEach(e => terrainEdits.push(e));
+      if (Array.isArray(data.water)) for (const [k, arr] of data.water) waterState.set(k, Float32Array.from(arr));
+      if (Array.isArray(data.waterSources)) for (const [k, arr] of data.waterSources) waterSources.set(k, Uint8Array.from(arr));
+
+      if (data.player) {
+        player.pos.set(...data.player.pos); player.yaw = data.player.yaw || 0; player.pitch = data.player.pitch || 0;
+        player.hp = data.player.hp ?? 100; player.hunger = data.player.hunger ?? 100;
+        player.thirst = data.player.thirst ?? 100; player.stamina = data.player.stamina ?? 100;
+      }
+      inventory = data.inventory || new Array(INV_SIZE).fill(null);
+      activeHotbar = data.activeHotbar || 0;
+      if (Array.isArray(data.buildings)) {
+        for (const b of data.buildings) placeBuildingPiece(b.type, new THREE.Vector3(...b.pos), b.rot, b.open, true);
+      }
+      startGameUI(); updateChunksAroundPlayer(9); renderHotbar(); showToast('Wczytano stan gry!');
+    }
+
+    function startNewWorld(seed) {
+      initAudio(); worldSeed = seed.trim() || String(Math.floor(Math.random() * 999999));
+      noiseGen = new SeededNoise(worldSeed);
+      clearWorldObjects(); removedNodes.clear(); terrainEdits.length = 0;
+      inventory = new Array(INV_SIZE).fill(null); addItem('berry', 3);
+
+      const spawnH = getTerrainHeight(0, 0);
+      player.pos.set(0, Math.max(spawnH, SEA_LEVEL) + 1.5, 0); player.vel.set(0, 0, 0);
+      player.hp = 100; player.hunger = 100; player.thirst = 100; player.stamina = 100; timeOfDay = 0.28;
+      startGameUI(); updateChunksAroundPlayer(9); renderHotbar();
+    }
+
+    function startGameUI() {
+      gameRunning = true;
+      document.getElementById('crosshair').style.display = 'block';
+      document.getElementById('debug-hud').style.display = 'block';
+      document.getElementById('status-bars').style.display = 'flex';
+      elHotbar.style.display = 'flex';
+      setMenu(null); renderer.domElement.requestPointerLock();
+    }
+
+    document.getElementById('btn-start-new').onclick = () => startNewWorld(document.getElementById('seed-input').value);
+    document.getElementById('btn-close-inv').onclick = () => { setMenu(null); renderer.domElement.requestPointerLock(); };
+    document.getElementById('btn-resume').onclick = () => { initAudio(); setMenu(null); renderer.domElement.requestPointerLock(); };
+    document.getElementById('btn-mem-save').onclick = () => { memorySave = exportSaveObject(); showToast('Zapisano grę w pamięci!'); };
+    document.getElementById('btn-mem-load').onclick = () => {
+      if (!memorySave) return showToast('Brak zapisu w pamięci!', true);
+      loadSaveObject(memorySave);
+    };
+    document.getElementById('btn-export-json').onclick = () => {
+      const blob = new Blob([JSON.stringify(exportSaveObject(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `zapis-dzika-${worldSeed}.json`; a.click();
+    };
+
+    const jsonInput = document.getElementById('json-file-input');
+    document.getElementById('btn-load-json-start').onclick = () => jsonInput.click();
+    document.getElementById('btn-import-json-pause').onclick = () => jsonInput.click();
+    jsonInput.onchange = (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { try { loadSaveObject(JSON.parse(reader.result)); } catch { showToast('Nieprawidłowy plik JSON!', true); } };
+      reader.readAsText(file); jsonInput.value = '';
+    };
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); activeCraftTab = btn.dataset.tab; renderCraftingUI();
+      };
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      isLocked = document.pointerLockElement === renderer.domElement;
+      if (!isLocked && gameRunning && activeMenu === null) setMenu('pause');
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isLocked) return;
+      player.yaw -= e.movementX * 0.0022;
+      player.pitch = Math.max(-1.52, Math.min(1.52, player.pitch - e.movementY * 0.0022));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (!gameRunning) return;
+      if (e.code === 'KeyE' || e.code === 'KeyC') {
+        if (activeMenu === null) setMenu('inv');
+        else if (activeMenu === 'inv') { setMenu(null); renderer.domElement.requestPointerLock(); }
+      }
+      if (!isLocked) return;
+      if (e.code >= 'Digit1' && e.code <= 'Digit9') { activeHotbar = parseInt(e.code.replace('Digit', ''), 10) - 1; renderHotbar(); }
+      if (e.code === 'KeyB') { buildMode = !buildMode; updateGhostMesh(); }
+      if (e.code === 'KeyR' && buildMode) { buildRot = (buildRot + 1) % 4; updateBuildHUD(); }
+      if (e.code === 'KeyQ' && buildMode) {
+        buildIdx = (buildIdx - 1 + BUILD_PIECES.length) % BUILD_PIECES.length;
+        updateGhostMesh();
+      }
+      if (e.code === 'KeyZ' && buildMode) undoLastBuild();
+      if (e.code === 'KeyL') {
+        if (countItem('torch') > 0) { torchOn = !torchOn; showToast(torchOn ? 'Zapalono pochodnię' : 'Zgaszono pochodnię'); }
+        else showToast('Najpierw scraftuj Pochodnię (Kij + Węgiel)!', true);
+      }
+      if (e.code === 'KeyF') handleInteractKey();
+    });
+
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    window.addEventListener('wheel', (e) => {
+      if (!isLocked) return;
+      if (buildMode) { buildIdx = (buildIdx + (e.deltaY > 0 ? 1 : -1) + BUILD_PIECES.length) % BUILD_PIECES.length; updateGhostMesh(); }
+      else { activeHotbar = (activeHotbar + (e.deltaY > 0 ? 1 : -1) + 9) % 9; renderHotbar(); }
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      if (!isLocked) return;
+      initAudio();
+      if (e.button === 0) {
+        handSwing = 1.0;
+        if (buildMode) {
+          const g = getGhostPlacement();
+          if (g.valid) { placeBuildingPiece(g.piece.id, g.pos, buildRot); updateBuildHUD(); }
+          else if (!g.hasCrafted) showToast('Musisz najpierw scraftować ten element w [E] -> Budowle!', true);
+          else showToast('Nie można tu postawić (brak stabilności lub kolizja)!', true);
+        } else { isMining = true; tryHitAnimal(); }
+      } else if (e.button === 2) {
+        if (buildMode) { const bld = raycastBuilding(); if (bld) removeBuildingPiece(bld); }
+        else {
+          const active = getActiveItem();
+          if (active && (active.placeable === 'furnace' || active.placeable === 'campfire')) {
+            const pt = raycastTerrainPoint();
+            if (pt) {
+              const fpSize = active.placeable === 'furnace' ? [1.2, 1.4, 1.2] : [1.0, 0.6, 1.0];
+              const fp = { id: active.placeable, size: fpSize };
+              const fpos = new THREE.Vector3(pt.x, pt.y + fpSize[1] / 2 + 0.05, pt.z);
+              if (!isBuildBoxClear(computeBuildBox(fpos, fp, 0))) {
+                showToast('Nie można tu postawić — miejsce jest zajęte!', true);
+              } else {
+                placeBuildingPiece(active.placeable, fpos, 0, false, true);
+                removeItem(active.placeable, 1); SFX.build(); showToast(`Postawiono: ${active.name}`);
+              }
+            }
+          } else if (active && active.buildId) {
+            const idx = BUILD_PIECES.findIndex(p => p.id === active.buildId);
+            if (idx !== -1) { buildIdx = idx; buildMode = true; updateGhostMesh(); }
+          } else useActiveItem();
+        }
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) { isMining = false; mineProgress = 0; document.getElementById('mine-progress-wrap').style.display = 'none'; }
+    });
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    function raycastTerrainPoint() {
+      const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(0, 0), camera); ray.far = 6;
+      const hits = ray.intersectObjects(Array.from(chunks.values()).map(c => c.terrainMesh), false);
+      return hits.length > 0 ? hits[0].point : null;
+    }
+
+    function raycastBuilding() {
+      const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(0, 0), camera); ray.far = 6;
+      const hits = ray.intersectObjects(buildings.map(b => b.mesh), true);
+      return hits.length > 0 ? hits[0].object.userData.building : null;
+    }
+
+    function tryHitAnimal() {
+      const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(0, 0), camera); ray.far = 4.5;
+      const hits = ray.intersectObjects(animals.map(a => a.mesh), true);
+      if (hits.length === 0) return;
+      const a = hits[0].object.userData.animal, item = getActiveItem();
+      a.hp -= (item && item.tool ? 12 + item.tier * 5 : 8);
+      damageActiveItem();
+      a.fleeTimer = 4; cameraShake = 0.7; SFX.hitFlesh(); spawnHitParticles(hits[0].point, 0xdc2626);
+      if (a.hp <= 0) {
+        scene.remove(a.mesh); animals.splice(animals.indexOf(a), 1);
+        addItem('raw_meat', 2); showToast('Upolowano zwierzę (+2 surowe mięso)!');
+      }
+    }
+
+    function handleInteractKey() {
+      if (player.inWater || player.pos.y <= SEA_LEVEL + 1.8) {
+        const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const meshes = [];
+        for (const ch of chunks.values()) if (ch.waterMesh) meshes.push(ch.waterMesh);
+        const hits = meshes.length ? ray.intersectObjects(meshes, false) : [];
+        if (player.inWater || (hits.length > 0 && hits[0].distance < 4.5)) {
+          player.thirst = Math.min(100, player.thirst + 35); SFX.drink();
+          showToast('Napito się wody (+35 pragnienia)'); return;
+        }
+      }
+      const bld = raycastBuilding();
+      if (bld && bld.type === 'door') {
+        bld.open = !bld.open; SFX.build();
+        setDoorOpenState(bld.mesh, bld.open);
+      } else if (bld && (bld.type === 'furnace' || bld.type === 'campfire')) {
+        activeCraftTab = 'smelt';
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'smelt'));
+        setMenu('inv');
+      }
+    }
+
+    let hitFxTimer = 0;
+
+    // Zniszczenie ziemi pod zasobem niszczy go (dotyczy też trawy — ta jest
+    // przebudowywana w rebuildChunksAt i znika, jeśli grunt już nie istnieje).
+    function destroyNodesUnderTerrainEdit(ex, ey, ez, radius) {
+      for (const ch of chunks.values()) {
+        for (let i = ch.nodes.length - 1; i >= 0; i--) {
+          const n = ch.nodes[i];
+          const dx = n.pos.x - ex, dz = n.pos.z - ez, dy = n.pos.y - ey;
+          const reach = radius + n.radius * 0.5;
+          if (dx * dx + dz * dz > reach * reach || Math.abs(dy) > reach + 0.6) continue;
+          ch.nodes.splice(i, 1);
+          removedNodes.add(n.key);
+          scene.remove(n.mesh);
+          if (NODE_TYPES[n.type].isTree) unregisterTree(n);
+          const def = NODE_TYPES[n.type];
+          addItem(def.drop, def.qty);
+          spawnHitParticles(n.pos, def.pCol);
+          showToast(`${def.name} zniszczone przez wykop (+${def.qty} ${ITEMS[def.drop].name})`);
+        }
+      }
+      // Budowle, którym podkopano fundament, też się walą (ze zwrotem surowców).
+      for (const bld of Array.from(buildings)) {
+        const dx = bld.pos.x - ex, dz = bld.pos.z - ez;
+        if (Math.hypot(dx, dz) < radius + 1.1 && Math.abs(bld.box.minY - ey) < radius + 1.1) {
+          removeBuildingPiece(bld);
+        }
+      }
+    }
+
+    function updateMining(dt) {
+      const wrap = document.getElementById('mine-progress-wrap'), bar = document.getElementById('mine-progress-bar');
+      if (!isMining || buildMode || !isLocked) { wrap.style.display = 'none'; mineProgress = 0; return; }
+
+      const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(0, 0), camera); ray.far = 5.5;
+      const nodeMeshes = [];
+      for (const ch of chunks.values()) for (const n of ch.nodes) nodeMeshes.push(n.mesh);
+      const nodeHits = ray.intersectObjects(nodeMeshes, true);
+
+      if (nodeHits.length > 0) {
+        const node = nodeHits[0].object.userData.node, def = NODE_TYPES[node.type], active = getActiveItem();
+        const toolTier = (active && active.tool === def.tool) ? active.tier : 0;
+        if (def.minTier > toolTier) {
+          wrap.style.display = 'none';
+          document.getElementById('interact-hint').textContent = `Wymagany lepszy kilof (poziom ${def.minTier})!`;
+          document.getElementById('interact-hint').style.display = 'block';
+          return;
+        }
+
+        if (node.key !== mineTargetKey) { mineTargetKey = node.key; mineProgress = 0; }
+        hitFxTimer += dt;
+        if (hitFxTimer > 0.28) {
+          hitFxTimer = 0; cameraShake = 0.5; handSwing = 1.0;
+          damageActiveItem();
+          if (def.tool === 'axe') SFX.hitWood(); else SFX.hitStone();
+          spawnHitParticles(nodeHits[0].point, def.pCol);
+        }
+
+        const speed = (active && active.tool === def.tool) ? active.speed : 0.9;
+        mineProgress += (speed / def.hard) * dt;
+        wrap.style.display = 'block'; bar.style.width = `${Math.min(100, mineProgress * 100)}%`;
+
+        if (mineProgress >= 1) {
+          removedNodes.add(node.key);
+          for (const ch of chunks.values()) { const idx = ch.nodes.indexOf(node); if (idx !== -1) { ch.nodes.splice(idx, 1); break; } }
+          if (def.isTree) {
+            unregisterTree(node); // zwalnia miejsce pod nowe drzewo
+            const fallDir = new THREE.Vector3(node.pos.x - player.pos.x, 0, node.pos.z - player.pos.z).normalize();
+            if (fallDir.lengthSq() === 0) fallDir.set(1, 0, 0);
+            const axis = new THREE.Vector3(0, 1, 0).cross(fallDir).normalize();
+            fallingTrees.push({ mesh: node.mesh, node, axis, angle: 0, angVel: 0.4, settled: false, timer: 0, drop: def.drop, qty: def.qty });
+          } else { scene.remove(node.mesh); addItem(def.drop, def.qty); }
+          if (node.pos.y < SEA_LEVEL + 0.5) disturbWater(node.pos.x, node.pos.y, node.pos.z);
+          mineProgress = 0; wrap.style.display = 'none';
+        }
+        return;
+      }
+
+      const active = getActiveItem();
+      if (active && active.tool === 'pick') {
+        const terrHits = ray.intersectObjects(Array.from(chunks.values()).map(c => c.terrainMesh), false);
+        if (terrHits.length > 0 && terrHits[0].point.y > 3.2) {
+          const pt = terrHits[0].point, key = `terr_${Math.round(pt.x)}_${Math.round(pt.y)}_${Math.round(pt.z)}`;
+          if (key !== mineTargetKey) { mineTargetKey = key; mineProgress = 0; }
+
+          hitFxTimer += dt;
+          if (hitFxTimer > 0.25) { hitFxTimer = 0; cameraShake = 0.55; handSwing = 1.0; damageActiveItem(); SFX.hitStone(); spawnHitParticles(pt, 0x6b7280); }
+
+          mineProgress += (active.speed / 1.4) * dt;
+          wrap.style.display = 'block'; bar.style.width = `${Math.min(100, mineProgress * 100)}%`;
+
+          if (mineProgress >= 1) {
+            terrainEdits.push({ x: pt.x, y: pt.y, z: pt.z, r: 1.55 });
+            destroyNodesUnderTerrainEdit(pt.x, pt.y, pt.z, 1.55);
+            rebuildChunksAt(pt.x, pt.z); disturbWater(pt.x, pt.y, pt.z); addItem('stone', 1);
+            mineProgress = 0; wrap.style.display = 'none';
+          }
+          return;
+        }
+      }
+      wrap.style.display = 'none'; mineProgress = 0;
+    }
+
+    // =========================================================================
+    // === 9. PĘTLA GRY ===
+    // =========================================================================
+    let lastTime = performance.now(), timeOfDay = 0.28, dayCount = 1, fpsFrames = 0, fpsTimer = 0;
+    const skyDay = new THREE.Color(0x8ecae6), skyDusk = new THREE.Color(0xf4a261), skyNight = new THREE.Color(0x0b132b), skyRain = new THREE.Color(0x64748b), currentSky = new THREE.Color();
+
+    function updateDayNight(dt) {
+      timeOfDay += dt * 0.0015;
+      if (timeOfDay >= 1) { timeOfDay -= 1; dayCount++; }
+      const sunAngle = (timeOfDay - 0.25) * Math.PI * 2;
+      sunLight.position.set(Math.cos(sunAngle) * 60, Math.sin(sunAngle) * 60, 30);
+      const daylight = Math.max(0, Math.sin(sunAngle));
+
+      if (daylight > 0.25) currentSky.copy(skyNight).lerp(skyDay, Math.min(1, (daylight - 0.25) * 1.4));
+      else if (daylight > 0) currentSky.copy(skyNight).lerp(skyDusk, daylight * 4);
+      else currentSky.copy(skyNight);
+
+      if (raining) currentSky.lerp(skyRain, 0.45);
+      scene.background = currentSky; scene.fog.color.copy(currentSky);
+      scene.fog.density = raining ? 0.014 : 0.009;
+      sunLight.intensity = (0.15 + daylight * 0.95) * (raining ? 0.55 : 1);
+      ambientLight.intensity = (0.25 + daylight * 0.45) * (raining ? 0.85 : 1);
+    }
+
+    function animateWater(now) {
+      // Tylko przesuwanie tekstury — geometria wody jest statyczna między krokami symulacji.
+      TEX.water.offset.x = (now * 0.00008) % 1;
+      TEX.water.offset.y = (now * 0.00005) % 1;
+    }
+
+    function updateHUD(dt) {
+      fpsFrames++; fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        document.getElementById('hud-fps').textContent = Math.round(fpsFrames / fpsTimer);
+        fpsFrames = 0; fpsTimer = 0;
+      }
+
+      const px = Math.round(player.pos.x), py = Math.round(player.pos.y), pz = Math.round(player.pos.z);
+      document.getElementById('hud-coords').textContent = `${px}, ${py}, ${pz}`;
+      document.getElementById('hud-biome').textContent = getBiomeName(px, player.pos.y, pz);
+      document.getElementById('hud-weather').textContent = raining ? 'Deszcz' : 'Czysto';
+      document.getElementById('hud-day').textContent = dayCount;
+      document.getElementById('hud-torch').textContent = torchOn ? 'WŁ' : 'WYŁ';
+
+      const totalMin = Math.floor(timeOfDay * 24 * 60);
+      document.getElementById('hud-time').textContent = `${String(Math.floor(totalMin / 60)).padStart(2, '0')}:${String(totalMin % 60).padStart(2, '0')}`;
+
+      document.getElementById('bar-hp').style.width = `${player.hp}%`;
+      document.getElementById('bar-hunger').style.width = `${player.hunger}%`;
+      document.getElementById('bar-thirst').style.width = `${player.thirst}%`;
+      document.getElementById('bar-stamina').style.width = `${player.stamina}%`;
+      document.getElementById('oxygen-row').style.display = player.underwater ? 'flex' : 'none';
+      document.getElementById('bar-oxygen').style.width = `${player.oxygen}%`;
+
+      const hint = document.getElementById('interact-hint');
+      if (!isMining && isLocked && !buildMode) {
+        const bld = raycastBuilding();
+        if (bld && bld.type === 'door') { hint.textContent = '[F] Otwórz / Zamknij drzwi'; hint.style.display = 'block'; }
+        else if (bld && bld.type === 'furnace') { hint.textContent = '[F] Użyj pieca'; hint.style.display = 'block'; }
+        else if (bld && bld.type === 'campfire') { hint.textContent = '[F] Piecz mięso przy ognisku'; hint.style.display = 'block'; }
+        else if (player.inWater) { hint.textContent = '[F] Napij się wody'; hint.style.display = 'block'; }
+        else hint.style.display = 'none';
+      } else if (!isMining) hint.style.display = 'none';
+    }
+
+    function gameLoop(now) {
+      requestAnimationFrame(gameLoop);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (gameRunning) {
+        if (isLocked) { updatePlayer(dt); updateMining(dt); updateSurvival(dt); }
+        updateChunksAroundPlayer(1);
+        stepWater(dt);
+        updateDirtyWater(3);
+        updateEffects(dt);
+        updateAnimals(dt);
+        updateDayNight(dt);
+        updateWeather(dt);
+        animateWater(now);
+
+        if (buildMode && ghostMesh) {
+          const g = getGhostPlacement();
+          ghostMesh.position.copy(g.pos);
+          ghostMesh.rotation.y = buildRot * (Math.PI / 2);
+          ghostMesh.traverse(c => { if (c.isMesh) c.material = g.valid ? ghostMatValid : ghostMatInvalid; });
+          if (ghostMesh.isMesh) ghostMesh.material = g.valid ? ghostMatValid : ghostMatInvalid;
+          const reasonEl = document.getElementById('build-reason');
+          if (reasonEl.textContent !== g.reason) reasonEl.textContent = g.reason;
+          reasonEl.style.color = g.valid ? '#4ade80' : '#f87171';
+        }
+        updateHUD(dt);
+      }
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    requestAnimationFrame(gameLoop);
+  })();
+  </script>
+</body>
+</html>
